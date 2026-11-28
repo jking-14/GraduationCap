@@ -195,3 +195,12 @@ Start / reset sand requests phone access and enables tilt in one tap. The defaul
 Sections progress from connection, animation selection and playlists, to pond ripples, sand, drawing, plasma, retro games, labyrinth, and camera. The game joystick supports drag steering for Snake and horizontal paddle/ship placement for Pong, Breakout, and Space Invaders. Release or cancellation recenters the joystick; Snake retains its last direction. Arrow keys are also supported when the joystick is focused. Paddle sliders remain as an alternative, and Jump/Fire remain separate buttons.
 
 Labyrinth now generates an 8×8 cell maze with two-pixel passages and one-pixel internal walls across the 24×24 display. The display edges serve as the outer boundary at the final row and column. The ball occupies one LED. Increased acceleration and damping give faster starts and quicker reversals; collision substeps still prevent wall tunneling. The phone preview refreshes with physics while display frames are sent without a queue.
+
+
+### Compact visitor navigation
+
+The controller now opens with connection status and three icon menus: **Animations** (scenes and playlists), **Games** (retro arcade and tilt labyrinth), and **Responsive animations** (ripples, sand, drawing, plasma and camera). Open a category, then a feature. Only one category and feature panel stay expanded at a time, reducing scrolling. Collapsing a panel preserves drawings and does not change cap playback.
+
+**Connection settings** is collapsed by default, including after a connection error. Click its gear summary to reveal pairing, USB port controls and the connection test. Connection status and the current animation remain visible. The existing controls and firmware protocol are unchanged; this update needs only a bridge restart and a page refresh.
+
+The dependency-free UI tests cover exclusive menus, settings remaining hidden after errors, preserved drawings and navigation without playback commands. `tests/navigation.cjs` is an optional Playwright mobile-layout test requiring Playwright and a Chromium installation; its rendered-browser checks were not run successfully in this workspace because the Chromium executable is missing.

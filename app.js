@@ -17,7 +17,6 @@ let state = {connected:false}, busy = false, reachable = false, polling = false,
 function saveKey() { try { localStorage.setItem('cap-key',key); } catch (_) {} }
 function feedback(message, error=false) { $('feedback').textContent=message; $('feedback').classList.toggle('error',error); }
 function setupError(message) {
-  $('setup').open=true;
   feedback(message,true);
 }
 function describeError(error) {
@@ -153,7 +152,7 @@ async function init() {
   if(busy)return;
   if(!key){setupError('Paste the latest full Phone link printed by the running bridge, then tap Update.');render();return;}
   busy=true;revision++;render();
-  try {state=await api('/api/status');await refreshPorts();feedback(state.connected?'The cap is connected. Pick a scene.':'Choose the Due’s USB port, then tap Connect cap.');}
+  try {state=await api('/api/status');await refreshPorts();feedback(state.connected?'The cap is connected. Pick a scene.':'Open Connection settings to choose the Due’s USB port and connect.');}
   catch(e){reachable=false;setupError(describeError(e));}
   finally {busy=false;render();}
 }

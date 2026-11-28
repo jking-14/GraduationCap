@@ -327,7 +327,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/":
             self.send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8"); return
-        if path in {"/app.js", "/creative.js", "/pond.js", "/effects.js", "/sensors.js", "/maze.js", "/labyrinth.js", "/style.css"}:
+        if path in {"/app.js", "/creative.js", "/pond.js", "/effects.js", "/sensors.js", "/maze.js", "/labyrinth.js", "/navigation.js", "/style.css"}:
             self.send(200, (WEB / path[1:]).read_bytes(), "text/javascript; charset=utf-8" if path.endswith("js") else "text/css; charset=utf-8"); return
         if not self.authenticated():
             self.send(401, {"error": "Pair this phone using the complete link printed by the bridge."}); return

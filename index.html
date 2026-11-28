@@ -5,24 +5,25 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0e1816">
   <title>Graduation Cap · Controller</title>
-  <link rel="stylesheet" href="style.css?v=13">
-  <script src="sensors.js?v=13" defer></script>
-  <script src="app.js?v=13" defer></script>
+  <link rel="stylesheet" href="style.css?v=14">
+  <script src="sensors.js?v=14" defer></script>
+  <script src="app.js?v=14" defer></script>
 </head>
 <body>
 <main>
   <header>
     <div class="eyebrow"><span class="matrix-icon" aria-hidden="true">▦</span> GRADUATION CAP <span class="edition">24 × 24</span></div>
-    <h1>A little light.<br>A lot of possibilities.</h1>
-    <p class="intro">Choose what plays on your cap.</p>
+    <h1>Your cap.<br>Your imagination.</h1>
+    <p class="intro">Choose an experience. Make it yours.</p>
   </header>
   <section class="connection" aria-label="Cap connection">
-    <div class="connection-top"><span id="connectionBadge" class="badge"><i></i> Checking bridge</span><button id="ping" class="text-button" data-control disabled>Test connection ↗</button></div>
+    <div class="connection-top"><span id="connectionBadge" class="badge"><i></i> Checking bridge</span></div>
     <div class="now"><span class="label">NOW PLAYING</span><strong id="nowPlaying">Connect your cap</strong><span id="modeLabel">USB → computer → this phone</span></div>
     <p id="feedback" class="feedback" role="status" aria-live="polite">Opening the local bridge…</p>
-    <details id="setup" open>
-      <summary>USB connection <span>Setup & pairing</span></summary>
+    <details id="setup">
+      <summary><span class="settings-icon" aria-hidden="true">⚙</span> Connection settings <span>USB & pairing</span></summary>
       <div class="setup-body">
+        <button id="ping" class="text-button" data-control disabled>Test connection ↗</button>
         <p>Plug the Due into the computer’s USB port. Use the <strong>Programming</strong> port on the Due and close Arduino Serial Monitor.</p>
         <div id="pairing"><label for="pairKey">Bridge link or pairing key</label><div class="input-row"><input id="pairKey" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste the latest full Phone link"><button id="pair" class="secondary">Update</button></div><p class="hint">You can edit this at any time. Use the full Phone link printed by the running bridge.</p><button id="retry" class="text-button">Retry bridge connection ↻</button></div>
         <label for="ports">Computer’s USB port</label>
@@ -33,33 +34,83 @@
       </div>
     </details>
   </section>
-  <section aria-label="Select an animation">
-    <div class="section-title"><h2>Pick a scene</h2><span id="sceneCount">25 ANIMATIONS</span></div>
+  <nav class="feature-navigation" aria-label="Choose a cap experience">
+    <p class="navigation-label">WHAT WOULD YOU LIKE TO TRY?</p>
+  <details id="categoryAnimations" class="category-menu">
+    <summary><span class="category-icon" aria-hidden="true">✦</span><span class="menu-copy"><strong>Animations</strong><small>Choose a scene or start a playlist</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+    <div class="category-body">
+    <details id="menuScenes" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">✦</span><span class="menu-copy"><strong>Pick a scene</strong><small>25 animations to explore</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
     <p class="section-note">A scene you select keeps playing until you choose another or start a playlist.</p>
     <div id="animations"></div>
-  </section>
-  <section class="playlist" aria-label="Playback controls">
-    <div class="section-title"><h2>Let it play</h2><span>AUTO PLAYLIST</span></div>
+  
+      </div>
+    </details>
+    <details id="menuPlaylist" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">↻</span><span class="menu-copy"><strong>Let it play</strong><small>Demo or ceremony playlists</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
     <div class="mode-buttons"><button data-mode="DEMO" data-control disabled><strong>Demo</strong><span>20 seconds per scene</span></button><button data-mode="CEREMONY" data-control disabled><strong>Ceremony</strong><span>Shuffled · 3–4 minutes</span></button></div>
-  </section>
-  <section aria-label="Interactive pond ripples">
-    <div class="section-title"><h2>Touch the pond</h2><span>RIPPLES UNDER YOUR FINGER</span></div>
+  
+      </div>
+    </details>
+    </div>
+  </details>
+  <details id="categoryGames" class="category-menu">
+    <summary><span class="category-icon" aria-hidden="true">✚</span><span class="menu-copy"><strong>Games</strong><small>Retro arcade & tilt labyrinth</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+    <div class="category-body">
+    <details id="menuRetro" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">✚</span><span class="menu-copy"><strong>Retro arcade</strong><small>Pong, Breakout, Snake & more</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
+    <div class="game-buttons"><button data-game="6" data-control disabled>Pong</button><button data-game="3" data-control disabled>Breakout</button><button data-game="13" data-control disabled>Snake</button><button data-game="16" data-control disabled>Platformer</button><button data-game="14" data-control disabled>Space Invaders</button></div>
+    <p id="gameHelp" class="section-note">Choose a game to play. Choose Animations for automatic versions of these games.</p>
+    <label id="paddleLabel" for="paddle">Move your paddle</label><input id="paddle" class="paddle-slider" type="range" min="0" max="23" value="12" disabled>
+    <button id="gameAction" class="primary game-action" disabled>Jump / Fire</button>
+    <div id="snakePad" class="touch-joystick" tabindex="0" role="group" aria-label="Touch joystick. Drag to steer; arrow keys also work." aria-disabled="true"><span class="joystick-cross" aria-hidden="true"></span><span id="joystickKnob" aria-hidden="true"></span></div>
+    <p class="hint">Drag the joystick to steer. Release to center it. Snake keeps moving in your last direction.</p>
+  
+      </div>
+    </details>
+    <details id="menuLabyrinth" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">▧</span><span class="menu-copy"><strong>Tilt labyrinth</strong><small>Roll the ball to the green goal</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
+    <p class="section-note">Tilt your phone to roll the white ball into the pulsing green goal. Each finish unlocks a new maze.</p>
+    <canvas id="labyrinthCanvas" width="480" height="480" aria-label="Maze preview. White ball, blue walls, green goal." style="width:100%;max-width:480px;image-rendering:pixelated;border-radius:12px;background:#050909"></canvas>
+    <div class="setup-actions"><button id="startLabyrinth" class="primary" data-control disabled>Play labyrinth</button><button id="levelLabyrinth" class="secondary" disabled>Set phone level</button><button id="stopLabyrinth" class="secondary" disabled>Stop game</button></div>
+    <p id="labyrinthStatus" class="hint" role="status">Hold your phone comfortably, then tap Play. Keep this page open while playing.</p>
+  
+      </div>
+    </details>
+    </div>
+  </details>
+  <details id="categoryResponsive" class="category-menu">
+    <summary><span class="category-icon" aria-hidden="true">◎</span><span class="menu-copy"><strong>Responsive animations</strong><small>Touch, tilt, draw & explore</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+    <div class="category-body">
+    <details id="menuPond" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">◎</span><span class="menu-copy"><strong>Touch the pond</strong><small>Tap to make ripples</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
     <p class="section-note">Start the touch pond, then tap or drag here. The preview follows your finger. Watch the ripples spread across the cap.</p>
     <canvas id="rippleCanvas" width="480" height="480" aria-label="Touch here to create ripples on the cap"></canvas>
     <button id="startRipples" class="primary" data-control disabled>Start touch pond</button>
     <p id="rippleStatus" class="hint" role="status">The regular Pond Ripples animation remains automatic.</p>
-  </section>
-  <section id="sandSection" aria-label="Tilt controlled sand">
-    <div class="section-title"><h2>A pocket of sand</h2><span>TILT YOUR PHONE</span></div>
+  
+      </div>
+    </details>
+    <details id="menuSand" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">⋰</span><span class="menu-copy"><strong>A pocket of sand</strong><small>Tilt to shift the grains</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
     <p class="section-note">Tilt to change gravity. On iPhone, use the secure HTTPS link for sensor access.</p>
     <div class="setup-actions"><button id="startSand" class="primary" data-control disabled>Start / reset sand</button><button id="enableTilt" class="secondary">Enable tilt / take control</button></div>
     <div class="setup-actions"><button id="calibrateTilt" class="secondary">Calibrate level</button><label class="live-label"><input id="invertTilt" type="checkbox"> Invert tilt</label></div>
     <details><summary>Manual gravity controls</summary><label for="gravityX">Left / right</label><input id="gravityX" class="paddle-slider" type="range" min="-100" max="100" value="0"><label for="gravityY">Up / down</label><input id="gravityY" class="paddle-slider" type="range" min="-100" max="100" value="80"></details>
     <label for="tiltSource">Tilt source</label><select id="tiltSource"><option value="auto">Auto (gravity + fallback)</option><option value="gravity">Gravity sensor</option><option value="orientation" selected>Orientation angles (recommended)</option></select>
     <p id="sandStatus" class="hint" role="status">Start sand enables phone tilt automatically. Manual sliders take over until you enable tilt again.</p>
-  </section>
-  <section class="creative" aria-label="Touch drawing">
-    <div class="section-title"><h2>Draw on your cap</h2><span>TOUCH CANVAS</span></div>
+  
+      </div>
+    </details>
+    <details id="menuDrawing" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">✎</span><span class="menu-copy"><strong>Draw on your cap</strong><small>Sketch, then bring it to life</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
     <p class="section-note">Draw with your finger. Tap Show drawing to put it on the cap; new strokes then send live.</p>
     <canvas id="drawCanvas" width="480" height="480" aria-label="24 by 24 pixel drawing canvas"></canvas>
     <div class="drawing-tools">
@@ -72,31 +123,21 @@
     <button id="animateDrawing" class="secondary" data-control disabled>Turn drawing into tilt particles</button>
     <p id="drawingTiltStatus" class="hint" role="status">Black pixels are empty space. Show drawing restores your original sketch.</p>
     <p id="drawingStatus" class="hint" role="status">You can sketch before connecting.</p>
-  </section>
-  <section aria-label="Multi touch plasma globe">
-    <div class="section-title"><h2>Plasma globe</h2><span>FIVE FINGERS · FIVE TENDRILS</span></div>
+  
+      </div>
+    </details>
+    <details id="menuPlasma" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">ϟ</span><span class="menu-copy"><strong>Plasma globe</strong><small>Connect light to your fingertips</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
     <canvas id="plasmaCanvas" width="480" height="480" aria-label="Touch with multiple fingers to attract plasma tendrils"></canvas>
     <button id="startPlasma" class="primary" data-control disabled>Start plasma globe</button>
     <p id="plasmaStatus" class="hint" role="status">Hold up to five fingers on the globe. Tendrils meet at your touches and link together.</p>
-  </section>
-  <section aria-label="Playable games">
-    <div class="section-title"><h2>Your turn</h2><span>PLAY ON THE CAP</span></div>
-    <div class="game-buttons"><button data-game="6" data-control disabled>Pong</button><button data-game="3" data-control disabled>Breakout</button><button data-game="13" data-control disabled>Snake</button><button data-game="16" data-control disabled>Platformer</button><button data-game="14" data-control disabled>Space Invaders</button></div>
-    <p id="gameHelp" class="section-note">Choose a game to play. Scene buttons above run their automatic versions.</p>
-    <label id="paddleLabel" for="paddle">Move your paddle</label><input id="paddle" class="paddle-slider" type="range" min="0" max="23" value="12" disabled>
-    <button id="gameAction" class="primary game-action" disabled>Jump / Fire</button>
-    <div id="snakePad" class="touch-joystick" tabindex="0" role="group" aria-label="Touch joystick. Drag to steer; arrow keys also work." aria-disabled="true"><span class="joystick-cross" aria-hidden="true"></span><span id="joystickKnob" aria-hidden="true"></span></div>
-    <p class="hint">Drag the joystick to steer. Release to center it. Snake keeps moving in your last direction.</p>
-  </section>
-  <section aria-label="Tilt labyrinth">
-    <div class="section-title"><h2>Tilt labyrinth</h2><span>FIND YOUR WAY</span></div>
-    <p class="section-note">Tilt your phone to roll the white ball into the pulsing green goal. Each finish unlocks a new maze.</p>
-    <canvas id="labyrinthCanvas" width="480" height="480" aria-label="Maze preview. White ball, blue walls, green goal." style="width:100%;max-width:480px;image-rendering:pixelated;border-radius:12px;background:#050909"></canvas>
-    <div class="setup-actions"><button id="startLabyrinth" class="primary" data-control disabled>Play labyrinth</button><button id="levelLabyrinth" class="secondary" disabled>Set phone level</button><button id="stopLabyrinth" class="secondary" disabled>Stop game</button></div>
-    <p id="labyrinthStatus" class="hint" role="status">Hold your phone comfortably, then tap Play. Keep this page open while playing.</p>
-  </section>
-  <section aria-label="Live camera rasterization">
-    <div class="section-title"><h2>Through your eyes</h2><span>CAMERA → 24 × 24</span></div>
+  
+      </div>
+    </details>
+    <details id="menuCamera" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">▣</span><span class="menu-copy"><strong>Through your eyes</strong><small>Put a live camera image on the cap</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body">
     <p class="section-note">A live, deliberately lo-fi color raster on the cap. iPhone camera access requires the secure HTTPS link.</p>
     <div class="camera-previews"><video id="cameraFeed" autoplay muted playsinline aria-label="Local camera preview"></video><canvas id="videoRaster" width="24" height="24" aria-label="24 by 24 camera raster preview"></canvas></div>
     <div class="setup-actions"><button id="startVideo" class="primary" data-control disabled>Start camera</button><button id="stopVideo" class="secondary" disabled>Stop camera</button></div>
@@ -109,13 +150,19 @@
       <label for="videoGamma">Shadow lift / gamma</label><input id="videoGamma" class="paddle-slider" type="range" min="40" max="180" value="100">
     </div>
     <p id="videoStatus" class="hint" role="status">Only the tiny RGB raster leaves your phone. No audio or video recording.</p>
-  </section>
+  
+      </div>
+    </details>
+    </div>
+  </details>
+  </nav>
   <footer><button id="off" class="off-button" data-control disabled>Turn LEDs off</button><p>Made for a moment worth celebrating.</p></footer>
 </main>
-<script src="creative.js?v=13" defer></script>
-<script src="pond.js?v=13" defer></script>
-<script src="effects.js?v=13" defer></script>
-<script src="maze.js?v=13" defer></script>
-<script src="labyrinth.js?v=13" defer></script>
+<script src="creative.js?v=14" defer></script>
+<script src="pond.js?v=14" defer></script>
+<script src="effects.js?v=14" defer></script>
+<script src="maze.js?v=14" defer></script>
+<script src="labyrinth.js?v=14" defer></script>
+<script src="navigation.js?v=14" defer></script>
 </body>
 </html>
