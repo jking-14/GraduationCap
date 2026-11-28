@@ -204,3 +204,10 @@ The controller now opens with connection status and three icon menus: **Animatio
 **Connection settings** is collapsed by default, including after a connection error. Click its gear summary to reveal pairing, USB port controls and the connection test. Connection status and the current animation remain visible. The existing controls and firmware protocol are unchanged; this update needs only a bridge restart and a page refresh.
 
 The dependency-free UI tests cover exclusive menus, settings remaining hidden after errors, preserved drawings and navigation without playback commands. `tests/navigation.cjs` is an optional Playwright mobile-layout test requiring Playwright and a Chromium installation; its rendered-browser checks were not run successfully in this workspace because the Chromium executable is missing.
+
+
+### Live brightness
+
+A brightness slider sits directly below the collapsed Connection settings. It affects every animation and interactive without restarting playback. It shows a percentage while sending the FastLED brightness range 0–255; 0 is dark and 255 is the maximum requested brightness. The existing 5 V / 500 mA FastLED power budget is retained, so the applied output can be lower when many LEDs are lit. Startup remains brightness 6 (approximately 2%); this setting is not saved across power cycles.
+
+**This feature requires uploading the updated `firmware/gradCap2026/gradCap2026.ino` once**, then restarting the bridge. The additive `BRIGHT` command keeps CAP/7 compatibility. Older firmware still runs the other controls; the slider stays disabled with an update message until the Due reports brightness. `BRIGHTNESS n` telemetry keeps connected phones synchronized with the actual setting.

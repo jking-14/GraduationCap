@@ -62,6 +62,7 @@ function render() {
   $('retry').disabled=busy;
   $('pairKey').disabled=busy;
   if(typeof renderCreative==='function')renderCreative();
+  if(typeof renderBrightness==='function')renderBrightness();
 }
 for(const [title,scenes] of groups) {
   const heading=document.createElement('h3');heading.className='group-title';heading.textContent=title;

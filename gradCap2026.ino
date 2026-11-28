@@ -2,6 +2,16 @@
 
 #include <FastLED.h>
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+// Due Programming USB port. For the Native USB port, change Serial to SerialUSB.
+#define CAP_SERIAL Serial
+const uint32_t CAP_BAUD = 115200UL;
+void pollCapControl();
+void capDelay(uint32_t durationMs);
+bool controlInterrupt = false;
 //GREEN, RED, BLUE
 #define blue CRGB(0, 0, 255)
 #define tronBlue CRGB(226, 10, 255)
@@ -23,7 +33,7 @@ uint8_t grid[24][24]; // Occupancy / brick IDs; largest ID is 18.
 #define len 24
 
 CRGB leds[num_leds];
-// Reverse every scene except Breakout. Set false here if a different turn is desired.
+// One cap coordinate frame: same top/bottom as Platformer, Underwater and drawing.
 const bool REVERSE_SCENES = true;
 bool rotateScene180 = REVERSE_SCENES;
 // Match the red/green compensation used in the original color presets.
@@ -42,6 +52,7 @@ CRGB panelColor(CRGB color) {
 // The shuffled playlist gives each scene a timed slot; animations still block.
 const uint32_t MAX_GAME_MS = 240000UL;
 const uint8_t CAP_BRIGHTNESS = 6;
+uint8_t capBrightness = CAP_BRIGHTNESS;
 const uint16_t CAP_CURRENT_MA = 500;
 
 // Playlist settings. Each scene repeats its rounds until its slot expires.
@@ -57,11 +68,12 @@ bool animationBudgetActive = false;
 uint32_t animationStarted = 0;
 uint32_t animationDuration = 0;
 bool animationTimeLeft() {
-  return !animationBudgetActive || millis() - animationStarted < animationDuration;
+  pollCapControl();
+  return !controlInterrupt && (!animationBudgetActive || millis() - animationStarted < animationDuration);
 }
 void scenePause(uint32_t durationMs) {
   const uint32_t started = millis();
-  while (millis() - started < durationMs && animationTimeLeft()) delay(10);
+  while (millis() - started < durationMs && animationTimeLeft()) capDelay(10);
 }
 
 enum AnimationId : uint8_t {
@@ -70,8 +82,51 @@ enum AnimationId : uint8_t {
   ANIM_STARFIELD, ANIM_LAVA, ANIM_WAVES,
   ANIM_TETRIS, ANIM_PACMAN, ANIM_SNAKE, ANIM_INVADERS,
   ANIM_FIREWORKS, ANIM_PLATFORMER, ANIM_LIFE, ANIM_RAIN,
-  ANIM_PLANT, ANIM_BEACH, ANIM_MOON_CAMP, ANIM_UNDERWATER, ANIM_CITY, ANIMATION_COUNT
+  ANIM_PLANT, ANIM_BEACH, ANIM_MOON_CAMP, ANIM_UNDERWATER, ANIM_SPIRAL, ANIM_FRACTAL, ANIMATION_COUNT
 };
+// Control protocol v7: VERB requestId [argument], newline terminated.
+// Acknowledge PLAY/MODE/OFF only once the main loop has applied the command.
+const char *animationNames[ANIMATION_COUNT] = {
+  "Matrix Rain", "Tron", "Pond Ripples", "Breakout", "Rotating Cube",
+  "Loading Bar", "Pong", "DVD", "Starfield", "Lava Lamp", "Sine Waves",
+  "Tetris", "Pac-Man", "Snake", "Space Invaders", "Fireworks", "Platformer",
+  "Game of Life", "Rain and Lightning", "Growing Plant", "Beach",
+  "Moonlit Campfire", "Underwater", "Spiral", "Fractal"
+};
+// Boot behavior is still Demo. It also runs normally without a computer.
+enum CapControlMode : uint8_t { CAP_DEMO, CAP_CEREMONY, CAP_MANUAL, CAP_OFF, CAP_DRAW, CAP_GAME, CAP_RIPPLE, CAP_SAND, CAP_PLASMA, CAP_VIDEO, CAP_TUG, CAP_PARTICLES };
+CapControlMode capMode = CAP_DEMO;
+int activeAnimation = -1, manualAnimation = 0;
+char pendingVerb[6] = {};
+uint32_t pendingRequest = 0;
+int pendingArgument = 0;
+int inputPaddle=12, snakeDirection=0, requestedSnakeDirection=0;
+bool jumpRequested=false, fireRequested=false;
+uint32_t jumpRequestedAt=0;
+CRGB drawing[576];
+const int POND_RINGS=8;
+int pondX[POND_RINGS]={},pondY[POND_RINGS]={};
+int pondRadius[POND_RINGS]={-1,-1,-1,-1,-1,-1,-1,-1};
+uint8_t pondNext=0;
+void spawnPondRipple(int x,int y);
+uint8_t sandCells[24][24];
+CRGB grainColors[24][24];
+int sandGX=0,sandGY=80,plasmaCount=0,plasmaX[5]={},plasmaY[5]={};
+uint32_t gravityAt=0,plasmaAt=0;
+int tugScore=0,tugPhase=0;
+void resetSand();
+void meltDrawing();
+bool particleMode(){return capMode==CAP_SAND||capMode==CAP_PARTICLES;}
+void updateSand();
+void updatePlasma();
+void drawTug();
+bool experienceCommand(const char *verb,uint32_t request,char *argument);
+bool frameMode(){return capMode==CAP_DRAW||capMode==CAP_VIDEO;}
+void renderDrawing();
+bool drawingCommand(const char *verb, uint32_t request, char *argument);
+void reportCapState();
+void applyCapControl();
+
 enum PlaybackMode : uint8_t { DEMO_MODE, CEREMONY_MODE };
 void runMode(PlaybackMode mode);
 void tetris(uint32_t durationMs);
@@ -86,7 +141,7 @@ void growingPlant(uint32_t durationMs);
 void beachWaves(uint32_t durationMs);
 void moonCamp(uint32_t durationMs);
 void underwater(uint32_t durationMs);
-void nightCity(uint32_t durationMs);
+void mathAnimation(uint32_t durationMs, bool fractal);
 void diagonalScene(CRGB *source);
 void naturePixel(int x, int y, CRGB color);
 void drawPongBall(int row, int col);
@@ -136,6 +191,7 @@ void matrixAnimation(int speed);
 void tron(int speed);
 void ripple(int speed);
 void breakOut(int speed);
+int breakoutIndex(int x,int legacyY){return id(x,23-legacyY);}
 void drawRotatingCube(float xDegree, float yDegree, float zDegree);
 void updateDvd(int row, int col, int length, int width, CRGB color);
 CRGB randColor();
@@ -158,7 +214,7 @@ uint8_t gridAt(int row, int col) {
 }
 
 void setup() {
-  Serial.begin(9600);
+  CAP_SERIAL.begin(CAP_BAUD);
   analogReadResolution(12);
   // Leave A0 unconnected if using it as a source of seed variation.
   randomSeed(analogRead(A0) ^ micros());
@@ -166,16 +222,27 @@ void setup() {
   FastLED.addLeds<WS2812B, pin_mid, RGB>(leds, 192, 192);
   FastLED.addLeds<WS2812B, pin_right, RGB>(leds, 384, 192);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, CAP_CURRENT_MA);
-  FastLED.setBrightness(CAP_BRIGHTNESS);
+  FastLED.setBrightness(capBrightness);
   FastLED.clear();
   FastLED.show();
+  CAP_SERIAL.println("READY CAP/7");
 }
 
 void loop() {
-  runMode(DEMO_MODE); // Change to CEREMONY_MODE for the shuffled, long playlist.
-  // To inspect one scene repeatedly instead, replace the line above with:
-  // playAnimation(ANIM_TETRIS, DEMO_MS);
+  pollCapControl();
+  applyCapControl();
+  if(particleMode()){updateSand();capDelay(40);return;}
+  if(capMode==CAP_PLASMA){updatePlasma();capDelay(50);return;}
+  if(capMode==CAP_TUG){drawTug();capDelay(60);return;}
+  if (capMode == CAP_OFF || frameMode()) { capDelay(2); return; }
+  if (capMode == CAP_MANUAL || capMode == CAP_GAME || capMode == CAP_RIPPLE) {
+    playAnimation(static_cast<AnimationId>(manualAnimation),
+      manualAnimation == ANIM_LOADING ? LOADING_MS : ANIMATION_MS);
+  } else {
+    runMode(capMode == CAP_CEREMONY ? CEREMONY_MODE : DEMO_MODE);
+  }
 }
+
 
 void runMode(PlaybackMode mode) {
   if (mode == CEREMONY_MODE) {
@@ -195,7 +262,7 @@ void rotateCube(float x, float y, float z, float step) {
   float zDegree = z / step;
   for (int i = 0; i < (int)step && animationTimeLeft(); i++) {
     drawRotatingCube(xDegree, yDegree, zDegree);
-    delay(30);
+    capDelay(30);
   }
 }
 
@@ -207,7 +274,10 @@ void randAnimation() {
 }
 
 void playAnimation(AnimationId choice, uint32_t durationMs) {
-  rotateScene180 = REVERSE_SCENES && choice != ANIM_BREAKOUT;
+  if (controlInterrupt) return;
+  activeAnimation = choice;
+  reportCapState();
+  rotateScene180 = REVERSE_SCENES;
   clearMatrix();
   resetGrid();
   animationStarted = millis();
@@ -218,10 +288,10 @@ void playAnimation(AnimationId choice, uint32_t durationMs) {
       case ANIM_MATRIX: matrixAnimation(100); break;
       case ANIM_TRON: tron(70); break;
       case ANIM_RIPPLE: ripple(75); break;
-      case ANIM_BREAKOUT: breakOut(70); break;
-      case ANIM_CUBE: drawRotatingCube(0.018f, 0.026f, 0.009f); delay(30); break;
+      case ANIM_BREAKOUT: breakOut(capMode==CAP_GAME?110:70); break;
+      case ANIM_CUBE: drawRotatingCube(0.018f, 0.026f, 0.009f); capDelay(30); break;
       case ANIM_LOADING: loadingBar(durationMs); break;
-      case ANIM_PONG: pong(85); break;
+      case ANIM_PONG: pong(capMode==CAP_GAME?120:85); break;
       case ANIM_DVD: dvdAnimation(120); break;
       case ANIM_STARFIELD: starfield(durationMs); break;
       case ANIM_LAVA: lavaLamp(durationMs); break;
@@ -238,12 +308,13 @@ void playAnimation(AnimationId choice, uint32_t durationMs) {
       case ANIM_BEACH: beachWaves(durationMs); break;
       case ANIM_MOON_CAMP: moonCamp(durationMs); break;
       case ANIM_UNDERWATER: underwater(durationMs); break;
-      case ANIM_CITY: nightCity(durationMs); break;
+      case ANIM_SPIRAL: mathAnimation(durationMs,false); break;
+      case ANIM_FRACTAL: mathAnimation(durationMs,true); break;
       default: animationBudgetActive = false; return;
     }
   }
   animationBudgetActive = false;
-  fadeScene();
+  if (!controlInterrupt) fadeScene();
 }
 
 void loadingBar(uint32_t durationMs) {
@@ -266,7 +337,7 @@ void loadingBar(uint32_t durationMs) {
       displayed = percent;
     }
     if (finished) break;
-    delay(15);
+    capDelay(15);
   }
 }
 
@@ -343,7 +414,7 @@ CRGB depthColor(int x, int y, int z) {
 }
 
 void showMatrix() {
-  delay(10);
+  capDelay(10);
   FastLED.show();
 }
 
@@ -574,7 +645,7 @@ void dvdAnimation(int speed) {
     for (int x = 2; x < logoWidth - 2; ++x) leds[id(row + x, col + 7)] = color;
     leds[id(row + 5, col + 6)] = off;
     FastLED.show();
-    delay(speed);
+    capDelay(speed);
     bool bounced = false;
     if (row + dr < 0 || row + dr > len - logoWidth) { dr = -dr; bounced = true; }
     if (col + dc < 0 || col + dc > len - logoHeight) { dc = -dc; bounced = true; }
@@ -595,8 +666,7 @@ void updateDvd(int row, int col, int length, int width, CRGB color) {
 }
 
 void breakOut(int speed) {
-  const bool savedOrientation = rotateScene180;
-  rotateScene180 = false;
+  rotateScene180 = REVERSE_SCENES;
   int ballRow = 11;
   int ballCol = 1;
   int playerRow = 11;
@@ -618,9 +688,9 @@ void breakOut(int speed) {
       for (int k = 0; k < brickWidth && animationTimeLeft(); k++) {
         for (int l = 0; l < brickHeight && animationTimeLeft(); l++) {
           grid[j + k][i - topRowOffset + l] = brickID;
-          leds[id(j + k, i - topRowOffset + l)] = color;
+          leds[breakoutIndex(j + k, i - topRowOffset + l)] = color;
           bricks[brickID] = color;
-          delay(2);
+          capDelay(2);
           FastLED.show();
         }
       }
@@ -662,20 +732,20 @@ void breakOut(int speed) {
         upDown = !upDown;
         numBricks--;
       }
-      playerRow = updatePlayerPos(ballRow, playerRow);
-      delay(speed);
+      playerRow = capMode==CAP_GAME ? constrain(inputPaddle,4,19) : updatePlayerPos(ballRow, playerRow);
+      capDelay(speed);
       FastLED.clear();
       for (int i = 0; i < len; i++) {
         for (int j = 0; j < len; j++) {
           if (grid[i][j] != 0) {
-            leds[id(i, j)] = bricks[grid[i][j]];
+            leds[breakoutIndex(i, j)] = bricks[grid[i][j]];
           }
         }
       }
-      leds[id(ballRow, ballCol)] = white;
+      leds[breakoutIndex(ballRow, ballCol)] = white;
       for (int offset = -BREAKOUT_PADDLE_HALF; offset <= BREAKOUT_PADDLE_HALF; ++offset)
-        leds[id(playerRow + offset,0)] = red;
-      delay(1);
+        leds[breakoutIndex(playerRow + offset,0)] = red;
+      capDelay(1);
       FastLED.show();
     }
     lives--;
@@ -683,7 +753,6 @@ void breakOut(int speed) {
     ballCol = 1;
   }
   resetGrid();
-  rotateScene180 = savedOrientation;
 }
 
 int hitBrick(int ballRow, int ballCol) {
@@ -775,7 +844,7 @@ void matrixAnimation(int speed) {
       anyAlive = anyAlive || lines[i].alive;
     }
     FastLED.show();
-    delay(speed);
+    capDelay(speed);
     if (frame >= 250 && !anyAlive) break;
   }
   FastLED.clear();
@@ -855,27 +924,25 @@ struct drop {
 
 void ripple(int speed) {
   // Four expanding annular waves over a dim blue-green pond surface.
-  int cx[4] = {}, cy[4] = {}, radius[4] = {-1,-1,-1,-1};
+  if(capMode!=CAP_RIPPLE)for(int i=0;i<POND_RINGS;++i)pondRadius[i]=-1;
+  const int maxRadius=capMode==CAP_RIPPLE?136:72;
   for (int frame = 0; frame < 240 && animationTimeLeft(); ++frame) {
-    if (frame % 18 == 0) {
-      const int slot = (frame / 18) % 4;
-      cx[slot] = random(3,21); cy[slot] = random(3,21); radius[slot] = 0;
-    }
+    if (capMode!=CAP_RIPPLE && frame % 18 == 0)spawnPondRipple(random(3,21),random(3,21));
     for (int x = 0; x < len; ++x) for (int y = 0; y < len; ++y) {
       CRGB color = panelColor(CRGB(0,12 + y / 4,22 + y / 3));
-      for (int i = 0; i < 4; ++i) if (radius[i] >= 0 && radius[i] <= 72) {
-        const int dx = x - cx[i], dy = y - cy[i];
+      for (int i = 0; i < POND_RINGS; ++i) if (pondRadius[i] >= 0 && pondRadius[i] <= maxRadius) {
+        const int dx = x - pondX[i], dy = y - pondY[i];
         const int distance2 = (dx * dx + dy * dy) * 16;
-        const int inner = radius[i] > 2 ? radius[i] - 2 : 0, outer = radius[i] + 2;
+        const int inner = pondRadius[i] > 2 ? pondRadius[i] - 2 : 0, outer = pondRadius[i] + 2;
         if (distance2 >= inner * inner && distance2 <= outer * outer) {
-          const uint8_t light = (72 - radius[i]) * 185 / 72;
+          const uint8_t light = (maxRadius - pondRadius[i]) * 185 / maxRadius;
           const uint8_t mix = 100 + sin8(frame + i * 60) / 3;
           color |= panelColor(CRGB(0,uint16_t(light) * mix / 255,light));
         }
       }
       leds[id(x,y)] = color;
     }
-    for (int i = 0; i < 4; ++i) if (radius[i] >= 0 && ++radius[i] > 72) radius[i] = -1;
+    for (int i = 0; i < POND_RINGS; ++i) if (pondRadius[i] >= 0 && ++pondRadius[i] > maxRadius) pondRadius[i] = -1;
     FastLED.show(); scenePause(speed);
   }
 }
@@ -1019,7 +1086,7 @@ void tron(int speed) {
     redPlayer.update();
     bluePlayer.update();
     greenPlayer.update();
-    delay(speed);
+    capDelay(speed);
     FastLED.show();
     playersAlive = 0;
     if (redPlayer.alive) {
@@ -1037,11 +1104,11 @@ void tron(int speed) {
       redPlayer.update();
       bluePlayer.update();
       greenPlayer.update();
-      delay(speed * 2);
+      capDelay(speed * 2);
       FastLED.show();
     }
   }
-  delay(1);
+  capDelay(1);
   FastLED.clear();
 }
 
@@ -1096,14 +1163,14 @@ void pong(int speed) {
       ballCol += dc;
       if (ballRow == 0 || ballRow == len - 2) dr = -dr;
       if (hitPaddle(ballRow, ballCol, paddle1Row, paddle2Row)) dc = -dc;
-      paddle1Row = updatePaddlePos(ballRow, paddle1Row);
+      paddle1Row = capMode==CAP_GAME ? constrain(inputPaddle,4,19) : updatePaddlePos(ballRow, paddle1Row);
       paddle2Row = updatePaddlePos(ballRow, paddle2Row);
       clearMatrix();
       drawPongPaddle(paddle1Row, 0, red);
       drawPongPaddle(paddle2Row, len - 1, blue);
       drawPongBall(ballRow, ballCol);
       FastLED.show();
-      delay(speed);
+      capDelay(speed);
     }
     if (ballCol == 0) showPointScore(++player2Score, blue);
     else if (ballCol == len - 2) showPointScore(++player1Score, red);
@@ -1166,14 +1233,14 @@ int id(int rowId, int colId) {
 
 
 void fadeScene() {
-  for (int frame = 0; frame < 16; ++frame) {
+  for (int frame = 0; frame < 16 && !controlInterrupt; ++frame) {
     for (int i = 0; i < num_leds; ++i) leds[i].nscale8(200);
     FastLED.show();
-    delay(30);
+    capDelay(30);
   }
   FastLED.clear();
   FastLED.show();
-  delay(250);
+  capDelay(250);
 }
 
 void starfield(uint32_t durationMs) {
@@ -1187,7 +1254,7 @@ void starfield(uint32_t durationMs) {
   while (millis() - start < durationMs && animationTimeLeft()) {
     clearMatrix();
     for (int i = 0; i < count; ++i) {
-      z[i] -= 8;
+      z[i] -= 14;
       int px = 12 + x[i] * 64 / z[i], py = 12 + y[i] * 64 / z[i];
       if (z[i] < 100 || outOfBounds(px, py)) {
         x[i] = random(-170, 171); y[i] = random(-170, 171); z[i] = 1024;
@@ -1197,7 +1264,7 @@ void starfield(uint32_t durationMs) {
       leds[id(px, py)] |= panelColor(CRGB(light, light, qadd8(light, 15)));
     }
     FastLED.show();
-    delay(35);
+    capDelay(35);
   }
 }
 
@@ -1221,7 +1288,7 @@ void lavaLamp(uint32_t durationMs) {
     }
     ++frame;
     FastLED.show();
-    delay(45);
+    capDelay(45);
   }
 }
 
@@ -1244,7 +1311,7 @@ void sineWaves(uint32_t durationMs) {
     }
     ++phase;
     FastLED.show();
-    delay(55);
+    capDelay(55);
   }
 }
 
@@ -1520,10 +1587,10 @@ void pacman(uint32_t durationMs) {
       for (int step = 1; step <= 4 && animationTimeLeft(); ++step) {
         drawPacMaze(pellets);
         for (int g = 0; g < 3; ++g) drawPacGhost(1 + gx[g] * 4,1 + gy[g] * 4,g,power);
-        drawPacSprite(1 + px * 4 + GAME_DX[chosen] * step,1 + py * 4 + GAME_DY[chosen] * step,chosen,(turn + step) % 2);
+        drawPacSprite(1 + px * 4 + (chosen>=0?GAME_DX[chosen]*step:0),1 + py * 4 + (chosen>=0?GAME_DY[chosen]*step:0),chosen>=0?chosen:previousDir,(turn + step) % 2);
         FastLED.show(); scenePause(50);
       }
-      px += GAME_DX[chosen]; py += GAME_DY[chosen]; previousDir = chosen;
+      if(chosen>=0){px += GAME_DX[chosen]; py += GAME_DY[chosen]; previousDir = chosen;}
       if (pellets[py * 6 + px]) {
         pellets[py * 6 + px] = false; --remaining;
         if ((px == 0 && py == 0) || (px == 5 && py == 5)) { power = true; poweredAt = millis(); }
@@ -1565,6 +1632,7 @@ void snake(uint32_t durationMs) {
     for (int i = 0; i < length; ++i) body[i] = 6 * 12 + 6 - i;
     do { food = random(144); } while (snakeOccupied(body,length,food,true));
     bool alive = true;
+    snakeDirection=0; requestedSnakeDirection=0;
     while (alive && length < 140 && millis() - start < durationMs && animationTimeLeft()) {
       // Breadth-first search chooses a route to food, allowing the tail to vacate.
       int16_t parent[144]; for (int i = 0; i < 144; ++i) parent[i] = -1;
@@ -1581,7 +1649,11 @@ void snake(uint32_t durationMs) {
         }
       }
       int next = -1;
-      if (parent[food] != -1) {
+      if (capMode==CAP_GAME) {
+        if (requestedSnakeDirection!=(snakeDirection+2)%4) snakeDirection=requestedSnakeDirection;
+        const int nx=body[0]%12+GAME_DX[snakeDirection], ny=body[0]/12+GAME_DY[snakeDirection];
+        if(nx>=0 && nx<12 && ny>=0 && ny<12 && !snakeOccupied(body,length,ny*12+nx,ny*12+nx==food)) next=ny*12+nx;
+      } else if (parent[food] != -1) {
         next = food;
         while (parent[next] != body[0]) next = parent[next];
       } else {
@@ -1606,7 +1678,7 @@ void snake(uint32_t durationMs) {
       }
       const int fx = food % 12 * 2, fy = food / 12 * 2;
       for (int dy = 0; dy < 2; ++dy) for (int dx = 0; dx < 2; ++dx) leds[id(fx + dx,fy + dy)] = panelColor(CRGB(220,35,20));
-      FastLED.show(); scenePause(130);
+      FastLED.show(); scenePause(capMode==CAP_GAME?300:130);
     }
     scenePause(650);
   }
@@ -1635,13 +1707,17 @@ void spaceInvaders(uint32_t durationMs) {
       for (int row = 2; row >= 0 && target < 0; --row) for (int col = 0; col < 4; ++col) {
         if (aliens[row * 4 + col] && (target < 0 || abs(originX + col * 4 + 1 - ship) < abs(originX + (target % 4) * 4 + 1 - ship))) target = row * 4 + col;
       }
-      if (target >= 0) {
+      if (capMode!=CAP_GAME && target >= 0) {
         const int targetX = originX + (target % 4) * 4 + 1;
         if (ship < targetX) ++ship; else if (ship > targetX) --ship;
       }
-      if (enemyY > 16 && abs(enemyX - ship) <= 1) ship += ship < 12 ? 2 : -2;
+      if (capMode!=CAP_GAME && enemyY > 16 && abs(enemyX - ship) <= 1) ship += ship < 12 ? 2 : -2;
+      if(capMode==CAP_GAME)ship=inputPaddle;
       ship = constrain(ship,1,22);
-      if (frame % 7 == 0) for (int b = 0; b < 3; ++b) if (shotY[b] < 0) { shotX[b] = ship; shotY[b] = 20; break; }
+      if (capMode==CAP_GAME ? fireRequested : frame%7==0) {
+        for (int b=0;b<3;++b)if(shotY[b]<0){shotX[b]=ship;shotY[b]=20;break;}
+        fireRequested=false;
+      }
       if (frame % 25 == 0 && enemyY < 0 && target >= 0) { enemyX = originX + (target % 4) * 4 + 1; enemyY = originY + (target / 4) * 4 + 3; }
       for (int b = 0; b < 3; ++b) if (shotY[b] >= 0) {
         --shotY[b];
@@ -1763,7 +1839,10 @@ bool platformAdvance(int world, int32_t &foot, int &velocity) {
   const int heroWorld = world + 6, floor = platformFloor(heroWorld);
   if (!velocity && foot / 256 == floor - 1) {
     bool jump = false;
-    for (int ahead = 1; ahead <= 5; ++ahead) {
+    if(capMode==CAP_GAME && activeAnimation==ANIM_PLATFORMER) {
+      jump=jumpRequested && millis()-jumpRequestedAt<350UL;jumpRequested=false;
+    }
+    for (int ahead = 1; !(capMode==CAP_GAME && activeAnimation==ANIM_PLATFORMER) && ahead <= 5; ++ahead) {
       const bool enemyAhead = (heroWorld + ahead) % 48 == 32;
       if (platformFloor(heroWorld + ahead) == 24 || platformFloor(heroWorld + ahead) < floor ||
           (enemyAhead && foot >= 18 * 256)) jump = true;
@@ -1783,7 +1862,7 @@ void platformer(uint32_t durationMs) {
   int world = 0; int32_t foot = 19 * 256; int velocity = 0;
   while (millis() - start < durationMs && animationTimeLeft()) {
     if (!platformAdvance(world,foot,velocity)) {
-      scenePause(450); world = 0; foot = 19 * 256; velocity = 0;
+      scenePause(450); world = 0; foot = 19 * 256; velocity = 0;jumpRequested=false;
       continue;
     }
     clearMatrix();
@@ -1808,7 +1887,7 @@ void platformer(uint32_t durationMs) {
     const int cloudX = (36 - (world / 4) % 36);
     for (int x = cloudX - 5; x <= cloudX; ++x) if (!outOfBounds(x,3)) leds[id(x,3)] = panelColor(CRGB(30,40,45));
     drawPlatformHero(6,foot / 256);
-    FastLED.show(); scenePause(95); ++world;
+    FastLED.show(); scenePause(capMode==CAP_GAME?130:95); ++world;
     if (world > 30000) world -= 144; // Preserve both terrain periods and integer range.
   }
 }
@@ -2087,47 +2166,331 @@ void diagonalScene(CRGB *source) {
   }
 }
 
-void nightCity(uint32_t durationMs) {
+void mathAnimation(uint32_t durationMs, bool fractal) {
   const uint32_t start=millis();
-  // Only illuminated windows and moving lights define the black skyline.
-  const uint8_t buildings[5][3]={{0,4,14},{5,5,6},{11,3,11},{15,4,3},{20,4,13}};
   while(millis()-start<durationMs && animationTimeLeft()) {
     const uint32_t age=millis()-start;
-    clearMatrix();
-    // Dim sweeping searchlights above two rooftops.
-    for(int beam=0;beam<2;++beam) {
-      const int base=beam?21:2, top=beam?12:13;
-      const int lean=int(sin8(age/100+beam*100)/21)-6;
-      for(int y=0;y<top;++y) {
-        const int x=base+lean*(top-y)/top;
-        naturePixel(x,y,CRGB(6,9,12));
-        if(y<5)naturePixel(x+1,y,CRGB(3,5,7));
+    const float phase=(age%32000UL)*0.0007f;
+    for(int x=0;x<24;++x) for(int y=0;y<24;++y) {
+      const float px=(x-11.5f)/9.0f, py=(y-11.5f)/9.0f;
+      CRGB color(0,0,0);
+      if(!fractal) {
+        const float radius=sqrtf(px*px+py*py), angle=atan2f(py,px);
+        const float band=sinf(angle*3.0f-radius*9.0f+phase*2.0f);
+        if(band>0.35f) color=CRGB(CHSV(uint8_t(radius*65+age/110),220,uint8_t(50+(band-.35f)*230)));
+      } else {
+        float zx=px,zy=py;
+        const float cx=-.72f+.08f*sinf(phase*.3f),cy=.2f+.09f*cosf(phase*.4f);
+        int n=0;
+        while(zx*zx+zy*zy<4.0f && n<18) {const float nx=zx*zx-zy*zy+cx;zy=2*zx*zy+cy;zx=nx;++n;}
+        if(n<18) color=CRGB(CHSV(uint8_t(n*12+age/140),220,constrain(35+n*12,35,210)));
       }
+      naturePixel(x,y,color);
     }
-    for(int b=0;b<5;++b) {
-      const int left=buildings[b][0],width=buildings[b][1],top=buildings[b][2];
-      for(int x=left;x<left+width;++x) for(int y=top;y<24;++y) {
-        // Unlit silhouettes mask the beams, without drawing building surfaces.
-        naturePixel(x,y,CRGB(0,0,0));
-        const int pattern=(x*17+y*31+b*13)%7;
-        if((x-left)%2==0 && (y-top)%3==0 && pattern!=0 && pattern!=3) {
-          const bool cool=b==3||pattern==2;
-          naturePixel(x,y,cool ? CRGB(38,58,75):CRGB(75,55,22));
-        }
-      }
-    }
-    // A lit elevator travels up the taller skyscraper, pauses, then returns.
-    const int lift=int((age/450)%36);
-    const int floor=lift<18?lift:35-lift;
-    naturePixel(17,22-floor,CRGB(110,100,65));
-    if((age/1100)%2==0)naturePixel(17,2,CRGB(40,0,0));
-    // Plane passes occasionally with two flashing red navigation lights.
-    const uint32_t flight=age%24000UL;
-    if(flight<9000UL && (flight/350)%3==0) {
-      const int x=int(flight/350)-2;
-      naturePixel(x,1,CRGB(120,0,0));
-      naturePixel(x-2,2,CRGB(55,0,0));
-    }
-    FastLED.show();scenePause(90);
+    FastLED.show();scenePause(65);
   }
+}
+
+
+const char *capModeName() {
+  switch (capMode) {
+    case CAP_DEMO: return "DEMO";
+    case CAP_CEREMONY: return "CEREMONY";
+    case CAP_MANUAL: return "MANUAL";
+    case CAP_DRAW: return "DRAW";
+    case CAP_GAME: return "GAME";
+    case CAP_RIPPLE: return "RIPPLE";
+    case CAP_SAND: return "SAND";
+    case CAP_PARTICLES: return "PARTICLES";
+    case CAP_PLASMA: return "PLASMA";
+    case CAP_VIDEO: return "VIDEO";
+    case CAP_TUG: return "TUG";
+    default: return "OFF";
+  }
+}
+void reportCapState() {
+  CAP_SERIAL.print("BRIGHTNESS "); CAP_SERIAL.println((int)capBrightness);
+  CAP_SERIAL.print("STATE "); CAP_SERIAL.print(capModeName());
+  CAP_SERIAL.print(' '); CAP_SERIAL.println(activeAnimation);
+  if(particleMode()){CAP_SERIAL.print("GRAVITY ");CAP_SERIAL.print(sandGX);CAP_SERIAL.print(' ');CAP_SERIAL.println(sandGY);}
+}
+void capReply(const char *kind, uint32_t request, const char *message) {
+  CAP_SERIAL.print(kind); CAP_SERIAL.print(' '); CAP_SERIAL.print(request);
+  CAP_SERIAL.print(' '); CAP_SERIAL.println(message);
+}
+// Bounded parsing: no String allocation and no blocking readStringUntil().
+void parseCapLine(char *line) {
+  char *saved = NULL;
+  char *verb = strtok_r(line," ",&saved);
+  char *requestText = strtok_r(NULL," ",&saved);
+  char *argument = strtok_r(NULL," ",&saved);
+  char *extra = strtok_r(NULL," ",&saved);
+  if (!verb || !requestText) { capReply("ERR",0,"FORMAT"); return; }
+  char *end = NULL;
+  const unsigned long request = strtoul(requestText,&end,10);
+  if (!request || requestText[0] == '-' || *end || strlen(requestText)>9) {
+    capReply("ERR",0,"REQUEST"); return;
+  }
+  if (extra) { capReply("ERR",request,"FORMAT"); return; }
+  if (strcmp(verb,"PING") == 0 && !argument) {
+    reportCapState(); capReply("ACK",request,"PONG CAP/7"); return;
+  }
+  if (strcmp(verb,"STATUS") == 0 && !argument) {
+    reportCapState(); capReply("ACK",request,"STATUS CAP/7"); return;
+  }
+  if (strcmp(verb,"BRIGHT") == 0) {
+    if(!argument || !*argument){capReply("ERR",request,"BRIGHTNESS");return;}
+    const long level=strtol(argument,&end,10);
+    if(*end || level<0 || level>255){capReply("ERR",request,"BRIGHTNESS");return;}
+    capBrightness=(uint8_t)level;FastLED.setBrightness(capBrightness);FastLED.show();
+    CAP_SERIAL.print("BRIGHTNESS ");CAP_SERIAL.println((int)capBrightness);
+    capReply("ACK",request,"BRIGHT");return;
+  }
+  if (experienceCommand(verb,request,argument)) return;
+  if (drawingCommand(verb,request,argument)) return;
+  int value = 0;
+  if ((strcmp(verb,"PLAY") == 0 || strcmp(verb,"GAME") == 0) && argument) {
+    const long selected = strtol(argument,&end,10);
+    if (*end || selected < 0 || selected >= ANIMATION_COUNT) {
+      capReply("ERR",request,"ANIMATION"); return;
+    }
+    if(strcmp(verb,"GAME")==0 && selected!=ANIM_PONG && selected!=ANIM_BREAKOUT && selected!=ANIM_SNAKE && selected!=ANIM_INVADERS && selected!=ANIM_PLATFORMER) {capReply("ERR",request,"GAME");return;}
+    value = int(selected);
+  } else if (strcmp(verb,"MODE") == 0 && argument) {
+    if (strcmp(argument,"DEMO") == 0) value = CAP_DEMO;
+    else if (strcmp(argument,"CEREMONY") == 0) value = CAP_CEREMONY;
+    else { capReply("ERR",request,"MODE"); return; }
+  } else if (!((strcmp(verb,"OFF") == 0 || strcmp(verb,"DRAW") == 0 || strcmp(verb,"TOUCH") == 0 || strcmp(verb,"SAND")==0 || strcmp(verb,"PLASM")==0 || strcmp(verb,"VIDEO")==0 || strcmp(verb,"TUG")==0 || strcmp(verb,"MELT")==0) && !argument)) {
+    capReply("ERR",request,"COMMAND"); return;
+  }
+  if (pendingRequest) { capReply("ERR",request,"BUSY"); return; }
+  strcpy(pendingVerb,verb); pendingRequest=request; pendingArgument=value;
+  controlInterrupt=true;
+}
+void pollCapControl() {
+  static char line[192]; static uint8_t used=0; static bool overflow=false;
+  // Bound work per frame even if a host sends excessive data.
+  for (int count=0; count<96 && CAP_SERIAL.available(); ++count) {
+    const char c=CAP_SERIAL.read();
+    if (c=='\r') continue;
+    if (c=='\n') {
+      if (overflow) capReply("ERR",0,"LINE_TOO_LONG");
+      else if (used) { line[used]=0; parseCapLine(line); }
+      used=0; overflow=false;
+    } else if (c<32 || c>126) overflow=true;
+    else if (used<sizeof(line)-1 && !overflow) line[used++]=c;
+    else overflow=true;
+  }
+}
+void applyCapControl() {
+  if (!pendingRequest) return;
+  const uint32_t request=pendingRequest;
+  if (strcmp(pendingVerb,"PLAY") == 0 || strcmp(pendingVerb,"GAME") == 0) {
+    manualAnimation=pendingArgument; capMode=strcmp(pendingVerb,"GAME")==0 ? CAP_GAME:CAP_MANUAL; activeAnimation=manualAnimation;
+    inputPaddle=12;snakeDirection=0;requestedSnakeDirection=0;
+    jumpRequested=false;fireRequested=false;
+  } else if (strcmp(pendingVerb,"TOUCH") == 0) {
+    capMode=CAP_RIPPLE;activeAnimation=ANIM_RIPPLE;manualAnimation=ANIM_RIPPLE;
+    for(int i=0;i<POND_RINGS;++i)pondRadius[i]=-1;
+    pondNext=0;
+  } else if(strcmp(pendingVerb,"MELT")==0) {
+    capMode=CAP_PARTICLES;activeAnimation=-1;rotateScene180=REVERSE_SCENES;meltDrawing();
+  } else if(strcmp(pendingVerb,"SAND")==0) {
+    capMode=CAP_SAND;activeAnimation=-1;rotateScene180=REVERSE_SCENES;resetSand();
+  } else if(strcmp(pendingVerb,"PLASM")==0) {
+    capMode=CAP_PLASMA;activeAnimation=-1;rotateScene180=REVERSE_SCENES;plasmaCount=0;
+  } else if(strcmp(pendingVerb,"TUG")==0) {
+    capMode=CAP_TUG;activeAnimation=-1;rotateScene180=REVERSE_SCENES;tugScore=0;tugPhase=0;
+  } else if(strcmp(pendingVerb,"VIDEO")==0) {
+    capMode=CAP_VIDEO;activeAnimation=-1;rotateScene180=REVERSE_SCENES;
+    for(int i=0;i<576;++i)drawing[i]=CRGB(0,0,0);
+  } else if (strcmp(pendingVerb,"DRAW") == 0) {
+    capMode=CAP_DRAW;activeAnimation=-1;rotateScene180=REVERSE_SCENES;
+  } else if (strcmp(pendingVerb,"MODE") == 0) {
+    capMode=static_cast<CapControlMode>(pendingArgument); activeAnimation=-1;
+  } else { capMode=CAP_OFF; activeAnimation=-1; }
+  animationBudgetActive=false; controlInterrupt=false; pendingRequest=0;
+  if(frameMode()) renderDrawing();
+  else {clearMatrix(); FastLED.show();}
+  reportCapState(); capReply("ACK",request,pendingVerb);
+}
+void capDelay(uint32_t durationMs) {
+  const uint32_t start=millis();
+  while (millis()-start<durationMs) {
+    pollCapControl();
+    if (controlInterrupt) return;
+    delay(1); // Raw Arduino delay only here; all scene pauses remain interruptible.
+  }
+}
+
+
+bool parseNumber(const char *text,int low,int high,int &value) {
+  if(!text || !*text)return false;
+  char *end=NULL;long n=strtol(text,&end,10);
+  if(*end || n<low || n>high)return false;
+  value=int(n);return true;
+}
+bool parsePixelColor(const char *text,CRGB &color) {
+  if(!text || strlen(text)!=6)return false;
+  for(int i=0;i<6;++i)if(!isxdigit(text[i]))return false;
+  unsigned long rgb=strtoul(text,NULL,16);color=CRGB((rgb>>16)&255,(rgb>>8)&255,rgb&255);return true;
+}
+void renderDrawing() {
+  for(int y=0;y<24;++y)for(int x=0;x<24;++x) leds[id(x,y)]=panelColor(drawing[y*24+x]);
+  FastLED.show();
+}
+bool drawingCommand(const char *verb,uint32_t request,char *argument) {
+  if(strcmp(verb,"WAVE")==0) {
+    if(capMode!=CAP_RIPPLE || controlInterrupt){capReply("ERR",request,"NOT_TOUCH_POND");return true;}
+    if(!argument){capReply("ERR",request,"COORDINATES");return true;}
+    char *saved=NULL;char *xs=strtok_r(argument,",",&saved),*ys=strtok_r(NULL,",",&saved),*extra=strtok_r(NULL,",",&saved);
+    int x,y;
+    if(extra || !parseNumber(xs,0,23,x)||!parseNumber(ys,0,23,y)){capReply("ERR",request,"COORDINATES");return true;}
+    // Touch coordinates use the same logical frame as drawing.
+    spawnPondRipple(x,y);capReply("ACK",request,"WAVE");return true;
+  }
+
+  if(strcmp(verb,"INPUT")==0) {
+    if(capMode!=CAP_GAME || !argument || controlInterrupt) {capReply("ERR",request,"NOT_PLAYING");return true;}
+    if(activeAnimation==ANIM_PLATFORMER) {
+      if(strcmp(argument,"JUMP")!=0){capReply("ERR",request,"ACTION");return true;}
+      jumpRequested=true;jumpRequestedAt=millis();
+    } else if(activeAnimation==ANIM_INVADERS && strcmp(argument,"FIRE")==0) {
+      fireRequested=true;
+    } else if(activeAnimation==ANIM_SNAKE) {
+      int d=-1;
+      if(strcmp(argument,"RIGHT")==0)d=0;else if(strcmp(argument,"DOWN")==0)d=1;
+      else if(strcmp(argument,"LEFT")==0)d=2;else if(strcmp(argument,"UP")==0)d=3;
+      if(d<0){capReply("ERR",request,"DIRECTION");return true;}
+      // Directions already use the common cap coordinate frame.
+      if(d!=(snakeDirection+2)%4)requestedSnakeDirection=d;
+    } else {
+      int position;
+      if(argument[0]!='P'||!parseNumber(argument+1,0,23,position)){capReply("ERR",request,"PADDLE");return true;}
+      inputPaddle=position;
+    }
+    capReply("ACK",request,"INPUT");return true;
+  }
+  if(strcmp(verb,"PIX")!=0 && strcmp(verb,"ROW")!=0 && strcmp(verb,"SHOW")!=0 && strcmp(verb,"CLEAR")!=0)return false;
+  if(!frameMode() || controlInterrupt){capReply("ERR",request,"NOT_DRAWING");return true;}
+  if(strcmp(verb,"SHOW")==0 || strcmp(verb,"CLEAR")==0) {
+    if(argument){capReply("ERR",request,"FORMAT");return true;}
+    if(strcmp(verb,"CLEAR")==0)for(int i=0;i<576;++i)drawing[i]=CRGB(0,0,0);
+    renderDrawing();capReply("ACK",request,verb);return true;
+  }
+  if(!argument){capReply("ERR",request,"FORMAT");return true;}
+  char *saved=NULL;char *first=strtok_r(argument,",",&saved);
+  char *second=strtok_r(NULL,",",&saved);char *third=strtok_r(NULL,",",&saved);char *extra=strtok_r(NULL,",",&saved);
+  int x,y;CRGB color;
+  if(strcmp(verb,"PIX")==0) {
+    if(extra || !parseNumber(first,0,23,x)||!parseNumber(second,0,23,y)||!parsePixelColor(third,color)) {capReply("ERR",request,"PIXEL");return true;}
+    drawing[y*24+x]=color;
+  } else {
+    if(third || !parseNumber(first,0,23,y) || !second || strlen(second)!=144){capReply("ERR",request,"ROW");return true;}
+    for(int i=0;i<144;++i)if(!isxdigit(second[i])){capReply("ERR",request,"ROW");return true;}
+    for(x=0;x<24;++x){char hex[7];memcpy(hex,second+x*6,6);hex[6]=0;parsePixelColor(hex,color);drawing[y*24+x]=color;}
+  }
+  capReply("ACK",request,verb);return true;
+}
+
+void spawnPondRipple(int x,int y) {
+  const int slot=pondNext++%POND_RINGS;
+  pondX[slot]=x;pondY[slot]=y;pondRadius[slot]=0;
+}
+
+
+bool experienceCommand(const char *verb,uint32_t request,char *argument) {
+  if(strcmp(verb,"GRAV")==0 || strcmp(verb,"ROPE")==0) {
+    const bool gravity=strcmp(verb,"GRAV")==0;
+    if(controlInterrupt || (gravity?!particleMode():capMode!=CAP_TUG)) {capReply("ERR",request,"MODE");return true;}
+    if(!argument){capReply("ERR",request,"FORMAT");return true;}
+    char *saved=NULL,*a=strtok_r(argument,",",&saved),*b=strtok_r(NULL,",",&saved),*extra=strtok_r(NULL,",",&saved);int x,y;
+    if(extra||!parseNumber(a,gravity?-100:-40,gravity?100:40,x)||!parseNumber(b,gravity?-100:0,gravity?100:5,y)){capReply("ERR",request,"RANGE");return true;}
+    if(gravity){sandGX=x;sandGY=y;gravityAt=millis();}
+    else {tugScore=x;tugPhase=y;}
+    if(gravity){CAP_SERIAL.print("GRAVITY ");CAP_SERIAL.print(sandGX);CAP_SERIAL.print(' ');CAP_SERIAL.println(sandGY);}
+    capReply("ACK",request,verb);return true;
+  }
+  if(strcmp(verb,"BOLTS")==0) {
+    if(capMode!=CAP_PLASMA||controlInterrupt){capReply("ERR",request,"MODE");return true;}
+    if(!argument){capReply("ERR",request,"FORMAT");return true;}
+    if(strcmp(argument,"-")==0){plasmaCount=0;plasmaAt=millis();capReply("ACK",request,"BOLTS");return true;}
+    int xs[5],ys[5],count=0;char *saved=NULL,*pair=strtok_r(argument,";",&saved);
+    while(pair){
+      if(count>=5){capReply("ERR",request,"POINTS");return true;}
+      char *comma=strchr(pair,',');if(!comma){capReply("ERR",request,"POINTS");return true;}*comma=0;
+      if(!parseNumber(pair,0,23,xs[count])||!parseNumber(comma+1,0,23,ys[count])){capReply("ERR",request,"POINTS");return true;}
+      ++count;pair=strtok_r(NULL,";",&saved);
+    }
+    plasmaCount=count;plasmaAt=millis();
+    for(int i=0;i<count;++i){plasmaX[i]=xs[i];plasmaY[i]=ys[i];}
+    capReply("ACK",request,"BOLTS");return true;
+  }
+  return false;
+}
+void resetSand(){
+  for(int x=0;x<24;++x)for(int y=0;y<24;++y)sandCells[x][y]=0;
+  for(int x=2;x<22;++x)for(int y=2;y<9;++y)sandCells[x][y]=1+random(3);
+  sandGX=0;sandGY=80;gravityAt=millis();
+}
+void updateSand(){
+  // A missing phone feed settles to screen-down after two seconds.
+  if(millis()-gravityAt>2000UL){sandGX=0;sandGY=80;}
+  bool moved[24][24]={};const int sx=sandGX<0?-1:1,sy=sandGY<0?-1:1;
+  const int force=abs(sandGX)+abs(sandGY);const bool still=force<8;
+  if(!still)for(int iy=0;iy<24;++iy)for(int ix=0;ix<24;++ix){
+    const int x=sx>0?23-ix:ix,y=sy>0?23-iy:iy;
+    if(!sandCells[x][y]||moved[x][y] || random(100)>=constrain(force,20,100))continue;
+    // Weight both axes: a gentle sideways tilt must affect a mostly-downward field.
+    const bool horizontal=random(force)<abs(sandGX);
+    const int minor=horizontal?abs(sandGY):abs(sandGX);
+    const int dx=horizontal?sx:0,dy=horizontal?0:sy,side=minor>=8?(horizontal?sy:sx):(random(2)?1:-1);
+    for(int trial=0;trial<(minor>=8?2:3);++trial){
+      const int slip=trial==0?0:trial==1?side:-side;
+      const int nx=x+dx+(horizontal?0:slip),ny=y+dy+(horizontal?slip:0);
+      if(outOfBounds(nx,ny)||sandCells[nx][ny])continue;
+      sandCells[nx][ny]=sandCells[x][y];
+      if(capMode==CAP_PARTICLES){grainColors[nx][ny]=grainColors[x][y];grainColors[x][y]=CRGB(0,0,0);}
+      sandCells[x][y]=0;moved[nx][ny]=true;break;
+    }
+  }
+  clearMatrix();const CRGB colors[3]={CRGB(145,95,18),CRGB(210,155,40),CRGB(225,205,105)};
+  for(int x=0;x<24;++x)for(int y=0;y<24;++y)if(sandCells[x][y])naturePixel(x,y,capMode==CAP_PARTICLES?grainColors[x][y]:colors[sandCells[x][y]-1]);
+  FastLED.show();
+}
+void plasmaLine(int x0,int y0,int x1,int y1,CRGB color){
+  const int dx=abs(x1-x0),dy=-abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;int err=dx+dy;
+  while(true){naturePixel(x0,y0,color);if(x0==x1&&y0==y1)break;const int e=2*err;if(e>=dy){err+=dy;x0+=sx;}if(e<=dx){err+=dx;y0+=sy;}}
+}
+void plasmaArc(int x0,int y0,int x1,int y1,CRGB color){
+  int px=x0,py=y0;
+  for(int n=1;n<=6;++n){const int x=constrain(x0+(x1-x0)*n/6+(n<6?random(-1,2):0),0,23),y=constrain(y0+(y1-y0)*n/6+(n<6?random(-1,2):0),0,23);plasmaLine(px,py,x,y,color);px=x;py=y;}
+}
+void updatePlasma(){
+  clearMatrix();if(millis()-plasmaAt>1500UL)plasmaCount=0;
+  for(int x=0;x<24;++x)for(int y=0;y<24;++y){const int r=(2*x-23)*(2*x-23)+(2*y-23)*(2*y-23);if(r>=430&&r<=535)naturePixel(x,y,CRGB(6,4,22));}
+  if(plasmaCount)for(int i=0;i<plasmaCount;++i){
+    plasmaArc(12,12,plasmaX[i],plasmaY[i],CRGB(80,25,170));
+    if(i)plasmaArc(plasmaX[i-1],plasmaY[i-1],plasmaX[i],plasmaY[i],CRGB(15,45,115));
+    naturePixel(plasmaX[i],plasmaY[i],CRGB(160,180,220));
+  }else for(int i=0;i<4;++i){const float angle=(millis()%20000UL)*.0005f+i*1.5708f;plasmaArc(12,12,12+int(cosf(angle)*10),12+int(sinf(angle)*10),CRGB(45,8,90));}
+  for(int x=11;x<=12;++x)for(int y=11;y<=12;++y)naturePixel(x,y,CRGB(140,80,190));
+  FastLED.show();
+}
+void drawTug(){
+  clearMatrix();const CRGB left(180,30,30),right(20,115,200);
+  const int knot=constrain(12+tugScore*10/40,2,21);
+  for(int x=1;x<23;++x){naturePixel(x,11,x<knot?left:right);naturePixel(x,12,CRGB(35,35,35));}
+  for(int dx=-1;dx<=1;++dx)for(int dy=-1;dy<=1;++dy)naturePixel(knot+dx,11+dy,CRGB(190,165,40));
+  if(tugPhase>=3){const CRGB c=tugPhase==3?left:tugPhase==4?right:CRGB(80,80,80);for(int x=3;x<21;++x){naturePixel(x,3,c);naturePixel(x,20,c);}}
+  else if(tugPhase==1)for(int x=10;x<14;++x)naturePixel(x,4,CRGB(50,80,50));
+  FastLED.show();
+}
+
+void meltDrawing(){
+  for(int x=0;x<24;++x)for(int y=0;y<24;++y){
+    const CRGB color=drawing[y*24+x];grainColors[x][y]=color;
+    sandCells[x][y]=(color.r||color.g||color.b)?1:0;
+  }
+  sandGX=0;sandGY=80;gravityAt=millis();
 }

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0e1816">
   <title>Graduation Cap · Controller</title>
-  <link rel="stylesheet" href="style.css?v=14">
-  <script src="sensors.js?v=14" defer></script>
-  <script src="app.js?v=14" defer></script>
+  <link rel="stylesheet" href="style.css?v=15">
+  <script src="sensors.js?v=15" defer></script>
+  <script src="app.js?v=15" defer></script>
 </head>
 <body>
 <main>
@@ -33,6 +33,11 @@
         <p class="hint">Your iPhone and computer must be on the same Wi-Fi. Keep the bridge running on the computer.</p>
       </div>
     </details>
+    <div class="brightness-control">
+      <label for="brightness"><span>☀ Brightness</span><output id="brightnessValue" for="brightness">—</output></label>
+      <input id="brightness" type="range" min="0" max="255" step="1" value="6" disabled aria-describedby="brightnessStatus">
+      <p id="brightnessStatus" class="hint" role="status">Connect the cap to adjust brightness.</p>
+    </div>
   </section>
   <nav class="feature-navigation" aria-label="Choose a cap experience">
     <p class="navigation-label">WHAT WOULD YOU LIKE TO TRY?</p>
@@ -158,11 +163,12 @@
   </nav>
   <footer><button id="off" class="off-button" data-control disabled>Turn LEDs off</button><p>Made for a moment worth celebrating.</p></footer>
 </main>
-<script src="creative.js?v=14" defer></script>
-<script src="pond.js?v=14" defer></script>
-<script src="effects.js?v=14" defer></script>
-<script src="maze.js?v=14" defer></script>
-<script src="labyrinth.js?v=14" defer></script>
-<script src="navigation.js?v=14" defer></script>
+<script src="creative.js?v=15" defer></script>
+<script src="pond.js?v=15" defer></script>
+<script src="effects.js?v=15" defer></script>
+<script src="maze.js?v=15" defer></script>
+<script src="labyrinth.js?v=15" defer></script>
+<script src="navigation.js?v=15" defer></script>
+<script src="brightness.js?v=15" defer></script>
 </body>
 </html>

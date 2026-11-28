@@ -53,6 +53,7 @@ class CapBridge:
         self.gravity_client=None
         self.gravity_seen=0
         self.gravity_source=None
+        self.brightness=None
         self.device_gravity=None
         self.video_owner=None
         self.video_seen=0
@@ -69,7 +70,7 @@ class CapBridge:
                 "animation_name": ANIMATIONS[self.animation] if 0 <= self.animation < len(ANIMATIONS) else None,
                 "last_ack": self.last_ack, "error": self.error,
                 "gravity_source":self.gravity_source if time.monotonic()-self.gravity_seen<8 else None,
-                "device_gravity":self.device_gravity}
+                "device_gravity":self.device_gravity,"brightness":self.brightness}
 
     def _disconnect(self):
         with self.lock:
@@ -84,6 +85,7 @@ class CapBridge:
             self.gravity_client=None
             self.gravity_source=None
             self.gravity_seen=0
+            self.brightness=None
             self.device_gravity=None
             self.last_ack = None
             self.last_seen = 0
@@ -160,6 +162,12 @@ class CapBridge:
             if generation != self.generation:
                 return
             parts = line.split()
+            if len(parts)==2 and parts[0]=="BRIGHTNESS":
+                try:
+                    value=int(parts[1])
+                    if 0<=value<=255:self.brightness=value
+                except ValueError:pass
+                return
             if len(parts)==3 and parts[0]=="GRAVITY":
                 try:
                     x,y=int(parts[1]),int(parts[2])
@@ -196,7 +204,7 @@ class CapBridge:
             self._disconnect()
 
     def command(self, verb, argument=None, timeout=3, require_ready=True):
-        if verb not in {"PING", "STATUS", "PLAY", "MODE", "OFF", "DRAW", "PIX", "ROW", "SHOW", "CLEAR", "GAME", "INPUT", "TOUCH", "WAVE", "SAND", "GRAV", "PLASM", "BOLTS", "VIDEO", "TUG", "ROPE", "MELT"}:
+        if verb not in {"PING", "STATUS", "BRIGHT", "PLAY", "MODE", "OFF", "DRAW", "PIX", "ROW", "SHOW", "CLEAR", "GAME", "INPUT", "TOUCH", "WAVE", "SAND", "GRAV", "PLASM", "BOLTS", "VIDEO", "TUG", "ROPE", "MELT"}:
             raise ValueError("Unknown command")
         with self.command_lock:
             with self.lock:
@@ -327,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/":
             self.send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8"); return
-        if path in {"/app.js", "/creative.js", "/pond.js", "/effects.js", "/sensors.js", "/maze.js", "/labyrinth.js", "/navigation.js", "/style.css"}:
+        if path in {"/app.js", "/creative.js", "/pond.js", "/effects.js", "/sensors.js", "/maze.js", "/labyrinth.js", "/navigation.js", "/brightness.js", "/style.css"}:
             self.send(200, (WEB / path[1:]).read_bytes(), "text/javascript; charset=utf-8" if path.endswith("js") else "text/css; charset=utf-8"); return
         if not self.authenticated():
             self.send(401, {"error": "Pair this phone using the complete link printed by the bridge."}); return
@@ -375,7 +383,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, bridge.connect(port)); return
             if path == "/api/disconnect":
                 bridge.disconnect(); self.send(200, bridge.status()); return
-            if path == "/api/play":
+            if path == "/api/brightness":
+                level=data.get("value")
+                if type(level) is not int or not 0<=level<=255:raise ValueError("Brightness must be between 0 and 255")
+                reply=bridge.command("BRIGHT",level)
+            elif path == "/api/play":
                 animation = data.get("id")
                 if type(animation) is not int or not 0 <= animation < len(ANIMATIONS):
                     raise ValueError("Invalid animation")
