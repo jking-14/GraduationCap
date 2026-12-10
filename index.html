@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0e1816">
   <title>Graduation Cap · Controller</title>
-  <link rel="stylesheet" href="style.css?v=16">
-  <script src="sensors.js?v=16" defer></script>
-  <script src="app.js?v=16" defer></script>
+  <link rel="stylesheet" href="style.css?v=17">
+  <script src="sensors.js?v=17" defer></script>
+  <script src="app.js?v=17" defer></script>
 </head>
 <body>
 <main>
@@ -45,7 +45,7 @@
     <summary><span class="category-icon" aria-hidden="true">✦</span><span class="menu-copy"><strong>Animations</strong><small>Choose a scene or start a playlist</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
     <div class="category-body">
     <details id="menuScenes" class="feature-menu">
-      <summary><span class="menu-icon" aria-hidden="true">✦</span><span class="menu-copy"><strong>Pick a scene</strong><small>30 animations to explore</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <summary><span class="menu-icon" aria-hidden="true">✦</span><span class="menu-copy"><strong>Pick a scene</strong><small>31 animations to explore</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
       <div class="feature-body">
     <p class="section-note">A scene you select keeps playing until you choose another or start a playlist.</p>
     <div id="animations"></div>
@@ -91,6 +91,13 @@
   <details id="categoryResponsive" class="category-menu">
     <summary><span class="category-icon" aria-hidden="true">◎</span><span class="menu-copy"><strong>Responsive animations</strong><small>Touch, tilt, draw & explore</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
     <div class="category-body">
+    <details id="menuFireflies" class="feature-menu">
+      <summary><span class="menu-icon" aria-hidden="true">✧</span><span class="menu-copy"><strong>Fireflies</strong><small>Tap to scatter the lights</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
+      <div class="feature-body"><p class="section-note">Tap near the glowing fireflies and watch them scatter away from your finger.</p>
+      <canvas id="fireflyCanvas" width="480" height="480" aria-label="Tap to scatter fireflies on the cap"></canvas>
+      <button id="startFireflies" class="primary" data-control disabled>Start responsive fireflies</button>
+      <p id="fireflyStatus" class="hint" role="status">The lights drift and glow on their own until you touch them.</p></div>
+    </details>
     <details id="menuPond" class="feature-menu">
       <summary><span class="menu-icon" aria-hidden="true">◎</span><span class="menu-copy"><strong>Touch the pond</strong><small>Tap to make ripples</small></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>
       <div class="feature-body">
@@ -163,12 +170,13 @@
   </nav>
   <footer><button id="off" class="off-button" data-control disabled>Turn LEDs off</button><p>Made for a moment worth celebrating.</p></footer>
 </main>
-<script src="creative.js?v=16" defer></script>
-<script src="pond.js?v=16" defer></script>
-<script src="effects.js?v=16" defer></script>
-<script src="maze.js?v=16" defer></script>
-<script src="labyrinth.js?v=16" defer></script>
-<script src="navigation.js?v=16" defer></script>
-<script src="brightness.js?v=16" defer></script>
+<script src="creative.js?v=17" defer></script>
+<script src="pond.js?v=17" defer></script>
+<script src="effects.js?v=17" defer></script>
+<script src="maze.js?v=17" defer></script>
+<script src="labyrinth.js?v=17" defer></script>
+<script src="navigation.js?v=17" defer></script>
+<script src="brightness.js?v=17" defer></script>
+<script src="fireflies.js?v=17" defer></script>
 </body>
 </html>

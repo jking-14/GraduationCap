@@ -1,6 +1,6 @@
 # Graduation Cap · Phone Controller
 
-A local Python-to-USB bridge for Jason’s 24×24 Arduino Due cap. It serves a phone interface for 30 automatic animations, touch drawing, pond ripples, five playable games, tilt-controlled sand, a multi-touch plasma globe, camera rasterization and a tilt-controlled ball labyrinth.
+A local Python-to-USB bridge for Jason’s 24×24 Arduino Due cap. It serves a phone interface for 31 automatic animations, touch drawing, pond ripples, five playable games, tilt-controlled sand, a multi-touch plasma globe, camera rasterization and a tilt-controlled ball labyrinth.
 
 **Phone → bridge on the computer → USB → Due.** Keep the computer awake and the bridge running.
 
@@ -173,7 +173,7 @@ ASCII, newline-terminated at 115200 baud. Request IDs are positive decimal numbe
 - PLASM id; BOLTS id x,y;x,y (up to five points), or BOLTS id - to release all touches.
 - VIDEO id selects frame-driven video mode. HTTP owner checks apply to camera requests.
 
-Sand, plasma, video and labyrinth are interactive modes, not extra automatic playlist entries. There remain 30 animations.
+Sand, plasma, video and labyrinth are interactive modes, not extra automatic playlist entries. There remain 31 animations.
 
 ### Gravity control ownership and diagnosis
 
@@ -213,10 +213,12 @@ A brightness slider sits directly below the collapsed Connection settings. It af
 **This feature requires uploading the updated `firmware/gradCap2026/gradCap2026.ino` once**, then restarting the bridge. The additive `BRIGHT` command keeps CAP/7 compatibility. Older firmware still runs the other controls; the slider stays disabled with an update message until the Due reports brightness. `BRIGHTNESS n` telemetry keeps connected phones synchronized with the actual setting.
 
 
-### New automatic scenes
+### Expanded automatic scenes and responsive fireflies
 
-Five scenes are appended as IDs 25–29, preserving all previous IDs: Rainbow Lissajous, Quiet Janitor, Roomba, Bioluminescent Jellyfish, and Four Seasons. They are available in the scene selector, sequential Demo, and the shuffled Ceremony bag.
+The selector, sequential Demo, and shuffled Ceremony playlist now contain 31 scenes. The newer IDs are 25 Rainbow Lissajous, 26 Fireflies, 27 Roomba, 28 Bioluminescent Jellyfish, 29 Four Seasons, and 30 Sunset. The former janitor slot is replaced by Fireflies, preserving every other existing animation ID.
 
-The Lissajous ribbon shifts through rainbow hues and changing phase. The janitor slowly sweeps three aisles of scattered pixels, pauses with a clean floor, then repeats. The rounded 4×4 Roomba follows alternating rows, removes dust beneath it, and blinks its red status LED. The jellyfish pulses and drifts, with five swaying tendrils and separate dim background / bright foreground bubble layers. The tree cycles through spring buds and blossoms, dense summer leaves, autumn leaf fall, and winter snow over 48 seconds.
+Fireflies has eighteen yellow-green drifting lights: twelve one-pixel lights and six 2×2 lights. They glow at different phases. Under Responsive animations, start Fireflies and tap its canvas to scatter the lights away from your finger. This uses the same native scene with `SCAT x,y` commands; the phone preview follows actual `FLIES` position telemetry emitted by the Due. It does not require camera or motion permission and does not stream video frames.
 
-Upload the included updated sketch, replace the bridge folder, and restart the launcher to use the new entries. Brightness, the 500 mA power budget, common cap orientation, and all interactive controls are retained. Host checks cover all 30 playlist entries, cooperative interruption and timer rollover, and full 49-second runs of each new scene; actual Due compilation and physical LED timing still require hardware verification.
+The rounded 4×4 Roomba travels on a continuous heading, chooses a random inward heading at walls, and removes dust beneath it. A front marker indicates direction while a red status LED blinks. The enlarged jellyfish has seven long swaying tendrils, a pulsing 13–15 pixel-wide bell, nineteen continuous background bubble particles and five brighter foreground bubble particles, all single-pixel bubbles. The seasonal tree keeps its 48-second cycle and adds drifting clouds behind the canopy and an uneven ground ridge. Sunset gradually shifts orange/red to purple/blue over 90 seconds, followed by a soft 30-second dawn for its repeating loop.
+
+Upload the included updated sketch, replace the bridge folder, and restart the launcher. Brightness, the 500 mA power budget, common cap orientation, and the existing interactive controls are retained. Host checks cover all 31 entries, interruption and timer rollover, full runs of the revised scenes, touch-command validation, and outward firefly scattering. Actual Arduino Due compilation and physical LED timing require hardware verification.

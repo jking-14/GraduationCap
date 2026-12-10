@@ -17,7 +17,7 @@ from pathlib import Path
 ANIMATIONS = ["Matrix Rain", "Tron", "Pond Ripples", "Breakout", "Rotating Cube",
     "Loading Bar", "Pong", "DVD", "Starfield", "Lava Lamp", "Sine Waves", "Tetris",
     "Pac-Man", "Snake", "Space Invaders", "Fireworks", "Platformer", "Game of Life",
-    "Rain and Lightning", "Growing Plant", "Beach", "Moonlit Campfire", "Underwater", "Spiral", "Fractal", "Rainbow Lissajous", "Quiet Janitor", "Roomba", "Bioluminescent Jellyfish", "Four Seasons"]
+    "Rain and Lightning", "Growing Plant", "Beach", "Moonlit Campfire", "Underwater", "Spiral", "Fractal", "Rainbow Lissajous", "Fireflies", "Roomba", "Bioluminescent Jellyfish", "Four Seasons", "Sunset"]
 WEB = Path(__file__).resolve().parent / "web"
 
 
@@ -53,6 +53,7 @@ class CapBridge:
         self.gravity_client=None
         self.gravity_seen=0
         self.gravity_source=None
+        self.fireflies=[]
         self.brightness=None
         self.device_gravity=None
         self.video_owner=None
@@ -162,6 +163,12 @@ class CapBridge:
             if generation != self.generation:
                 return
             parts = line.split()
+            if len(parts)==2 and parts[0]=="FLIES":
+                try:
+                    points=[list(map(int,entry.split(','))) for entry in parts[1].split(';')]
+                    if len(points)==18 and all(len(p)==4 and 0<=p[0]<=23 and 0<=p[1]<=23 and p[2] in {1,2} and p[0]+p[2]<=24 and p[1]+p[2]<=24 and 0<=p[3]<=255 for p in points):self.fireflies=points
+                except ValueError:pass
+                return
             if len(parts)==2 and parts[0]=="BRIGHTNESS":
                 try:
                     value=int(parts[1])
@@ -204,7 +211,7 @@ class CapBridge:
             self._disconnect()
 
     def command(self, verb, argument=None, timeout=3, require_ready=True):
-        if verb not in {"PING", "STATUS", "BRIGHT", "PLAY", "MODE", "OFF", "DRAW", "PIX", "ROW", "SHOW", "CLEAR", "GAME", "INPUT", "TOUCH", "WAVE", "SAND", "GRAV", "PLASM", "BOLTS", "VIDEO", "TUG", "ROPE", "MELT"}:
+        if verb not in {"PING", "STATUS", "BRIGHT", "SCAT", "PLAY", "MODE", "OFF", "DRAW", "PIX", "ROW", "SHOW", "CLEAR", "GAME", "INPUT", "TOUCH", "WAVE", "SAND", "GRAV", "PLASM", "BOLTS", "VIDEO", "TUG", "ROPE", "MELT"}:
             raise ValueError("Unknown command")
         with self.command_lock:
             with self.lock:
@@ -335,13 +342,16 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/":
             self.send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8"); return
-        if path in {"/app.js", "/creative.js", "/pond.js", "/effects.js", "/sensors.js", "/maze.js", "/labyrinth.js", "/navigation.js", "/brightness.js", "/style.css"}:
+        if path in {"/app.js", "/creative.js", "/pond.js", "/effects.js", "/sensors.js", "/maze.js", "/labyrinth.js", "/navigation.js", "/brightness.js", "/fireflies.js", "/style.css"}:
             self.send(200, (WEB / path[1:]).read_bytes(), "text/javascript; charset=utf-8" if path.endswith("js") else "text/css; charset=utf-8"); return
         if not self.authenticated():
             self.send(401, {"error": "Pair this phone using the complete link printed by the bridge."}); return
         try:
             if path == "/api/status":
                 self.send(200, self.server.bridge.status())
+            elif path == "/api/fireflies":
+                current=self.server.bridge.status()
+                self.send(200,{"active":current["mode"]=="MANUAL" and current["animation"]==26,"points":self.server.bridge.fireflies})
             elif path == "/api/animations":
                 self.send(200, [{"id": i, "name": n} for i, n in enumerate(ANIMATIONS)])
             elif path == "/api/info":
@@ -392,6 +402,15 @@ class Handler(BaseHTTPRequestHandler):
                 if type(animation) is not int or not 0 <= animation < len(ANIMATIONS):
                     raise ValueError("Invalid animation")
                 reply = bridge.command("PLAY", animation)
+            elif path == "/api/fireflies/start":
+                bridge.fireflies=[]
+                reply=bridge.command("PLAY",26)
+            elif path == "/api/fireflies/scatter":
+                x,y=data.get("x"),data.get("y")
+                if type(x) is not int or type(y) is not int or not 0<=x<24 or not 0<=y<24:raise ValueError("Invalid firefly touch")
+                current=bridge.status()
+                if current["mode"]!="MANUAL" or current["animation"]!=26:raise ValueError("Start responsive fireflies first")
+                reply=bridge.command("SCAT",f"{x},{y}")
             elif path == "/api/sand/start":
                 reply=bridge.command("SAND")
             elif path == "/api/tilt/claim":

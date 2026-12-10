@@ -1,9 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const groups = [
-  ['NATURE & NIGHT', [[28,'Bioluminescent Jellyfish','♧'],[29,'Four Seasons','♧'],[19,'Growing Plant','♧'],[20,'Beach','≈'],[21,'Moonlit Campfire','☾'],[22,'Underwater','⋈'],[23,'Spiral','✺'],[24,'Fractal','❖'],[18,'Rain and Lightning','ϟ'],[2,'Pond Ripples','◎']]],
+  ['NATURE & NIGHT', [[28,'Bioluminescent Jellyfish','♧'],[30,'Sunset','☀'],[29,'Four Seasons','♧'],[19,'Growing Plant','♧'],[20,'Beach','≈'],[21,'Moonlit Campfire','☾'],[22,'Underwater','⋈'],[23,'Spiral','✺'],[24,'Fractal','❖'],[18,'Rain and Lightning','ϟ'],[2,'Pond Ripples','◎']]],
   ['RETRO GAMES', [[1,'Tron','⌁'],[3,'Breakout','▤'],[6,'Pong','Ⅱ'],[11,'Tetris','▙'],[12,'Pac-Man','◔'],[13,'Snake','⌇'],[14,'Space Invaders','⋀'],[16,'Platformer','▟']]],
-  ['LIGHT & MOTION', [[25,'Rainbow Lissajous','∞'],[26,'Quiet Janitor','⌁'],[27,'Roomba','◉'],[0,'Matrix Rain','⋮'],[4,'Rotating Cube','◇'],[5,'Loading Bar','▰'],[7,'DVD','▱'],[8,'Starfield','✧'],[9,'Lava Lamp','◒'],[10,'Sine Waves','∿'],[15,'Fireworks','✳'],[17,'Game of Life','⁙']]]
+  ['LIGHT & MOTION', [[25,'Rainbow Lissajous','∞'],[26,'Fireflies','✧'],[27,'Roomba','◉'],[0,'Matrix Rain','⋮'],[4,'Rotating Cube','◇'],[5,'Loading Bar','▰'],[7,'DVD','▱'],[8,'Starfield','✧'],[9,'Lava Lamp','◒'],[10,'Sine Waves','∿'],[15,'Fireworks','✳'],[17,'Game of Life','⁙']]]
 ];
 let key = '';
 try { key = localStorage.getItem('cap-key') || ''; } catch (_) {}
@@ -63,6 +63,7 @@ function render() {
   $('pairKey').disabled=busy;
   if(typeof renderCreative==='function')renderCreative();
   if(typeof renderBrightness==='function')renderBrightness();
+  if(typeof renderFireflies==='function')renderFireflies();
 }
 for(const [title,scenes] of groups) {
   const heading=document.createElement('h3');heading.className='group-title';heading.textContent=title;

@@ -22,3 +22,5 @@ main{max-width:760px;padding-top:24px}header{padding-bottom:20px}h1{font-size:cl
 @media(prefers-reduced-motion:reduce){.menu-chevron{transition:none}}
 
 .brightness-control{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}.brightness-control label{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text);margin:8px 0 0}.brightness-control output{color:var(--green);font-variant-numeric:tabular-nums}#brightness{display:block;width:100%;height:40px;accent-color:var(--green);touch-action:pan-y}.brightness-control .hint{font-size:11px;color:var(--muted);margin:0}
+
+#fireflyCanvas{display:block;width:100%;max-width:480px;aspect-ratio:1;margin:12px auto;border:1px solid var(--line);border-radius:12px;background:#030704;touch-action:none;image-rendering:pixelated}#startFireflies{width:100%}
