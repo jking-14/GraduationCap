@@ -166,7 +166,7 @@ class CapBridge:
             if len(parts)==2 and parts[0]=="FLIES":
                 try:
                     points=[list(map(int,entry.split(','))) for entry in parts[1].split(';')]
-                    if len(points)==18 and all(len(p)==4 and 0<=p[0]<=23 and 0<=p[1]<=23 and p[2] in {1,2} and p[0]+p[2]<=24 and p[1]+p[2]<=24 and 0<=p[3]<=255 for p in points):self.fireflies=points
+                    if len(points)==36 and all(len(p)==4 and 0<=p[0]<=23 and 0<=p[1]<=23 and p[2] in {1,2} and p[0]+p[2]<=24 and p[1]+p[2]<=24 and 0<=p[3]<=255 for p in points):self.fireflies=points
                 except ValueError:pass
                 return
             if len(parts)==2 and parts[0]=="BRIGHTNESS":

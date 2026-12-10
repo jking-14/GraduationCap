@@ -217,8 +217,13 @@ A brightness slider sits directly below the collapsed Connection settings. It af
 
 The selector, sequential Demo, and shuffled Ceremony playlist now contain 31 scenes. The newer IDs are 25 Rainbow Lissajous, 26 Fireflies, 27 Roomba, 28 Bioluminescent Jellyfish, 29 Four Seasons, and 30 Sunset. The former janitor slot is replaced by Fireflies, preserving every other existing animation ID.
 
-Fireflies has eighteen yellow-green drifting lights: twelve one-pixel lights and six 2×2 lights. They glow at different phases. Under Responsive animations, start Fireflies and tap its canvas to scatter the lights away from your finger. This uses the same native scene with `SCAT x,y` commands; the phone preview follows actual `FLIES` position telemetry emitted by the Due. It does not require camera or motion permission and does not stream video frames.
+Fireflies has thirty-six yellow-green drifting lights: twenty-four one-pixel lights and twelve 2×2 lights. They glow at different phases. Under Responsive animations, start Fireflies and tap its canvas to scatter the lights away from your finger. This uses the same native scene with `SCAT x,y` commands; the phone preview follows actual `FLIES` position telemetry emitted by the Due. It does not require camera or motion permission and does not stream video frames.
 
 The rounded 4×4 Roomba travels on a continuous heading, chooses a random inward heading at walls, and removes dust beneath it. A front marker indicates direction while a red status LED blinks. The enlarged jellyfish has seven long swaying tendrils, a pulsing 13–15 pixel-wide bell, nineteen continuous background bubble particles and five brighter foreground bubble particles, all single-pixel bubbles. The seasonal tree keeps its 48-second cycle and adds drifting clouds behind the canopy and an uneven ground ridge. Sunset gradually shifts orange/red to purple/blue over 90 seconds, followed by a soft 30-second dawn for its repeating loop.
 
 Upload the included updated sketch, replace the bridge folder, and restart the launcher. Brightness, the 500 mA power budget, common cap orientation, and the existing interactive controls are retained. Host checks cover all 31 entries, interruption and timer rollover, full runs of the revised scenes, touch-command validation, and outward firefly scattering. Actual Arduino Due compilation and physical LED timing require hardware verification.
+
+
+### Visual refinements
+
+Firefly density is doubled to 36 in both automatic and touch-responsive modes; the bridge accepts the expanded position telemetry. Roomba motion now reaches each wall before turning and its rounded, bounded 4×4 cleaning footprint includes the bottom and right perimeter. Seasonal clouds drift four pixels lower. Sunset now uses broad three-pixel color bands with undulating heights and mixed warm/purple accents, retaining the gradual transition into night. Upload the updated sketch and restart the updated bridge for these changes.
