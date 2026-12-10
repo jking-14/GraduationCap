@@ -17,7 +17,7 @@ from pathlib import Path
 ANIMATIONS = ["Matrix Rain", "Tron", "Pond Ripples", "Breakout", "Rotating Cube",
     "Loading Bar", "Pong", "DVD", "Starfield", "Lava Lamp", "Sine Waves", "Tetris",
     "Pac-Man", "Snake", "Space Invaders", "Fireworks", "Platformer", "Game of Life",
-    "Rain and Lightning", "Growing Plant", "Beach", "Moonlit Campfire", "Underwater", "Spiral", "Fractal"]
+    "Rain and Lightning", "Growing Plant", "Beach", "Moonlit Campfire", "Underwater", "Spiral", "Fractal", "Rainbow Lissajous", "Quiet Janitor", "Roomba", "Bioluminescent Jellyfish", "Four Seasons"]
 WEB = Path(__file__).resolve().parent / "web"
 
 

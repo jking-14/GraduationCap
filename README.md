@@ -1,6 +1,6 @@
 # Graduation Cap · Phone Controller
 
-A local Python-to-USB bridge for Jason’s 24×24 Arduino Due cap. It serves a phone interface for 25 automatic animations, touch drawing, pond ripples, five playable games, tilt-controlled sand, a multi-touch plasma globe, camera rasterization and a tilt-controlled ball labyrinth.
+A local Python-to-USB bridge for Jason’s 24×24 Arduino Due cap. It serves a phone interface for 30 automatic animations, touch drawing, pond ripples, five playable games, tilt-controlled sand, a multi-touch plasma globe, camera rasterization and a tilt-controlled ball labyrinth.
 
 **Phone → bridge on the computer → USB → Due.** Keep the computer awake and the bridge running.
 
@@ -173,7 +173,7 @@ ASCII, newline-terminated at 115200 baud. Request IDs are positive decimal numbe
 - PLASM id; BOLTS id x,y;x,y (up to five points), or BOLTS id - to release all touches.
 - VIDEO id selects frame-driven video mode. HTTP owner checks apply to camera requests.
 
-Sand, plasma, video and labyrinth are interactive modes, not extra automatic playlist entries. There remain 25 animations.
+Sand, plasma, video and labyrinth are interactive modes, not extra automatic playlist entries. There remain 30 animations.
 
 ### Gravity control ownership and diagnosis
 
@@ -211,3 +211,12 @@ The dependency-free UI tests cover exclusive menus, settings remaining hidden af
 A brightness slider sits directly below the collapsed Connection settings. It affects every animation and interactive without restarting playback. It shows a percentage while sending the FastLED brightness range 0–255; 0 is dark and 255 is the maximum requested brightness. The existing 5 V / 500 mA FastLED power budget is retained, so the applied output can be lower when many LEDs are lit. Startup remains brightness 6 (approximately 2%); this setting is not saved across power cycles.
 
 **This feature requires uploading the updated `firmware/gradCap2026/gradCap2026.ino` once**, then restarting the bridge. The additive `BRIGHT` command keeps CAP/7 compatibility. Older firmware still runs the other controls; the slider stays disabled with an update message until the Due reports brightness. `BRIGHTNESS n` telemetry keeps connected phones synchronized with the actual setting.
+
+
+### New automatic scenes
+
+Five scenes are appended as IDs 25–29, preserving all previous IDs: Rainbow Lissajous, Quiet Janitor, Roomba, Bioluminescent Jellyfish, and Four Seasons. They are available in the scene selector, sequential Demo, and the shuffled Ceremony bag.
+
+The Lissajous ribbon shifts through rainbow hues and changing phase. The janitor slowly sweeps three aisles of scattered pixels, pauses with a clean floor, then repeats. The rounded 4×4 Roomba follows alternating rows, removes dust beneath it, and blinks its red status LED. The jellyfish pulses and drifts, with five swaying tendrils and separate dim background / bright foreground bubble layers. The tree cycles through spring buds and blossoms, dense summer leaves, autumn leaf fall, and winter snow over 48 seconds.
+
+Upload the included updated sketch, replace the bridge folder, and restart the launcher to use the new entries. Brightness, the 500 mA power budget, common cap orientation, and all interactive controls are retained. Host checks cover all 30 playlist entries, cooperative interruption and timer rollover, and full 49-second runs of each new scene; actual Due compilation and physical LED timing still require hardware verification.
