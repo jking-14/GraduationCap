@@ -227,3 +227,5 @@ Upload the included updated sketch, replace the bridge folder, and restart the l
 ### Visual refinements
 
 Firefly density is doubled to 36 in both automatic and touch-responsive modes; the bridge accepts the expanded position telemetry. Roomba motion now reaches each wall before turning and its rounded, bounded 4×4 cleaning footprint includes the bottom and right perimeter. Seasonal clouds drift four pixels lower. Sunset now uses broad three-pixel color bands with undulating heights and mixed warm/purple accents, retaining the gradual transition into night. Upload the updated sketch and restart the updated bridge for these changes.
+
+Sunset includes a dark saguaro silhouette in the right foreground, with two upward arms at different heights, rooted in the existing ridge. Upload the updated sketch to see it.
