@@ -1,8 +1,8 @@
 # Graduation Cap · Phone Controller
 
-A local Python-to-USB bridge for Jason’s 24×24 Arduino Due cap. It serves a phone interface for 31 automatic animations, touch drawing, pond ripples, five playable games, tilt-controlled sand, a multi-touch plasma globe, camera rasterization and a tilt-controlled ball labyrinth.
+A local Python-to-USB bridge for Jason’s 24×24 UNO R4 WiFi / Arduino Due cap. It serves a phone interface for 31 automatic animations, touch drawing, pond ripples, five playable games, tilt-controlled sand, a multi-touch plasma globe, camera rasterization and a tilt-controlled ball labyrinth.
 
-**Phone → bridge on the computer → USB → Due.** Keep the computer awake and the bridge running.
+**Phone → bridge on the computer → USB → UNO R4 WiFi.** Keep the computer awake and the bridge running.
 
 ## Updating to this release
 
@@ -10,14 +10,19 @@ Upload `firmware/gradCap2026/gradCap2026.ino` again, replace the bridge folder, 
 
 Manual Pac-Man control has been removed. The automatic Pac-Man animation remains in both playlists. All display and input coordinates now follow the frame already used by Platformer, Underwater and drawing. Extra turns in touch input and camera frames were removed. Drawing’s pixel output is unchanged.
 
-## 1. Upload the firmware
+## 1. Upload to UNO R4 WiFi
 
-1. Open `firmware/gradCap2026/gradCap2026.ino` in Arduino IDE.
-2. Select **Arduino SAM Boards → Arduino Due (Programming Port)** and install **FastLED 3.7.5**.
-3. Connect the Due’s **Programming USB connector** with a data cable, select its serial port, and upload.
-4. Close Arduino Serial Monitor and Serial Plotter before starting the bridge. Stop the bridge or use Disconnect USB before uploading again.
+1. In Arduino IDE Boards Manager, install **Arduino UNO R4 Boards 1.6.0** (package `arduino:renesas_uno`).
+2. In Library Manager, install **Adafruit NeoPixel 1.12.5** and **FastLED 3.10.10**, the version verified for this port. The previous FastLED 3.7.5 instructions are superseded for R4.
+3. Open `firmware/gradCap2026/gradCap2026.ino` and select **Arduino UNO R4 WiFi**, plus its USB serial port.
+4. Connect the board's **USB-C connector using a data cable**, then upload. Close Serial Monitor/Plotter before starting the bridge. Stop the bridge or disconnect its USB session before another upload.
+5. Keep the three LED data connections on **D2, D3, D4** and the common ground. Keep the existing external regulated 5 V LED supply; do not route the full panel load through an I/O pin or the board's 3.3 V output.
 
-The existing LED pins, brightness and current limit are preserved. Without a computer the cap starts in Demo mode. For the Native USB connector, change `#define CAP_SERIAL Serial` to `#define CAP_SERIAL SerialUSB` and use the corresponding board/port in Arduino IDE. Programming USB is the default to try first.
+All 31 animations, interactives, colors, orientation and CAP/7 commands are retained. Default brightness is 6 and the software LED-emitter budget remains 500 mA. The R4's built-in 12×8 matrix is not used. The default boot playlist remains Demo; set `CAP_BOOT_CEREMONY` to `1` near the top of the sketch before uploading to start Ceremony from a power bank. It never waits for a USB host.
+
+This port uses `Serial` for R4 USB CDC, not `Serial1` and not the ESP32's internal connection. Wi-Fi is not enabled by this release: the existing secure phone link still runs through the computer bridge. See `firmware/UNO_R4_WIFI.md` for build results, wiring and reproducible commands.
+
+**Due compatibility:** The same sketch retains the Due Programming-port configuration with `Serial`. To use the Due Native port, override `CAP_SERIAL` as `SerialUSB`. Select the corresponding Due board in Arduino IDE; the verified build in this release is for UNO R4 WiFi.
 
 ## 2. Start the bridge
 
@@ -31,7 +36,7 @@ On Windows, double-click **start-windows.bat**. On macOS/Linux, run:
 sh start-macos-linux.sh
 ```
 
-The bridge prints a Computer link and Phone links. Open the Computer link, choose the Due’s USB port and click Connect cap. On your iPhone, open the full Phone link on the same Wi-Fi. A link includes a private session key after `#key=`. Use the computer’s Wi-Fi address, not `localhost` or `127.0.0.1`, on the phone.
+The bridge prints a Computer link and Phone links. Open the Computer link, choose the cap’s USB port and click Connect cap. On your iPhone, open the full Phone link on the same Wi-Fi. A link includes a private session key after `#key=`. Use the computer’s Wi-Fi address, not `localhost` or `127.0.0.1`, on the phone.
 
 ### Secure iPhone link for tilt and camera
 
@@ -40,7 +45,7 @@ Camera access and iPhone motion permission require a secure HTTPS page. The loca
 1. Install **cloudflared** using [Cloudflare’s official installation instructions](https://developers.cloudflare.com/tunnel/downloads/).
 2. Windows: double-click **start-secure-windows.bat**. macOS/Linux: run `sh start-macos-linux.sh --tunnel`.
 3. Wait for **SECURE PHONE: https://…trycloudflare.com/#key=…** in the terminal. Open that complete link in Safari.
-4. Connect the Due from this page or from the local computer page. Allow Camera or Motion & Orientation when you press their buttons.
+4. Connect the cap from this page or from the local computer page. Allow Camera or Motion & Orientation when you press their buttons.
 
 The optional tunnel exposes this running bridge through a temporary HTTPS address. Anyone you give the full pairing link can control the cap. HTTP commands remain protected by the session key and origin checks. Camera raster pixels and control messages traverse the tunnel; the full camera video and microphone audio are not uploaded or recorded by this app. Stopping the bridge stops its tunnel. You need internet for the tunnel; ordinary local controls work on your Wi-Fi without it.
 
@@ -72,7 +77,7 @@ Platformer, Underwater and the drawing canvas define the reference: x=0 is refer
 
 ## Sand
 
-Click Start / reset sand. The Due simulates 140 grains with collisions and piling against the matrix edges. Click Enable tilt on the HTTPS phone page and allow motion access. Tilt changes the gravity direction; Calibrate level sets your current angle as neutral. Invert tilt flips both axes if your phone/viewing position needs it. Portrait and landscape orientation are accounted for.
+Click Start / reset sand. The board simulates 140 grains with collisions and piling against the matrix edges. Click Enable tilt on the HTTPS phone page and allow motion access. Tilt changes the gravity direction; Calibrate level sets your current angle as neutral. Invert tilt flips both axes if your phone/viewing position needs it. Portrait and landscape orientation are accounted for.
 
 Manual gravity sliders work without sensor permission. Only the page that explicitly enables tilt or moves a gravity slider owns gravity control. Other open pages are observers and do not send a default force. Enabling tilt or moving a slider on another page transfers control; the previous owner stops sending when its token is rejected. If the phone stops sending gravity for two seconds, the grains settle toward screen-down. Reset sand restarts the grains. Tilt defaults to the iPhone’s beta/gamma orientation readings; alternate sources remain available. Both permission requests are initiated during your Enable tilt tap, before any network request. Open the HTTPS link directly in Safari, allow Motion & Orientation, then tip the phone. Flat, neutral input can produce zero in-plane gravity; calibrate only when you want the current holding angle to be neutral.
 
@@ -229,3 +234,17 @@ Upload the included updated sketch, replace the bridge folder, and restart the l
 Firefly density is doubled to 36 in both automatic and touch-responsive modes; the bridge accepts the expanded position telemetry. Roomba motion now reaches each wall before turning and its rounded, bounded 4×4 cleaning footprint includes the bottom and right perimeter. Seasonal clouds drift four pixels lower. Sunset now uses broad three-pixel color bands with undulating heights and mixed warm/purple accents, retaining the gradual transition into night. Upload the updated sketch and restart the updated bridge for these changes.
 
 Sunset includes a dark saguaro silhouette in the right foreground, with two upward arms at different heights, rooted in the existing ridge. Upload the updated sketch to see it.
+
+
+### UNO R4 WiFi port verification
+
+Built successfully for `arduino:renesas_uno:unor4wifi`, core 1.6.0 and FastLED 3.10.10: 108,944 / 262,144 bytes flash and 14,908 / 32,768 bytes static RAM, leaving 17,860 bytes for stack/heap. The compiler reports a 3,600-byte frame for the largest sketch function (fireworks); this is not a complete runtime high-water measurement. Host firmware checks and all bridge/controller checks also pass. Physical USB, LED timing, power-bank behavior and brightness still need a check on the user's board. This supersedes older notes saying only a host build was checked.
+
+
+### R4 dark-panel output fix — current release
+
+The user verified that the standalone Adafruit NeoPixel test lights the panel while the FastLED test does not. The R4 now uses **Adafruit NeoPixel** for all three physical outputs; FastLED is retained only for CRGB/HSV/palette animation math. Install **Adafruit NeoPixel 1.12.5** alongside FastLED 3.10.10 and upload the full sketch. The Due output path stays on FastLED. NEO_RGB transmission preserves the original firmware's byte order and red/green compensation.
+
+The newer FastLED limiter can blank the strip when its fixed idle-current estimate exceeds the requested budget. The R4 therefore applies a separate conservative 20 mA-per-color-channel emitter estimate capped at 500 mA, then scales only outgoing copies. The pixel framebuffer is never dimmed in place. **LED IC idle current and board consumption are additional; this software estimate is not a guaranteed 500 mA total supply-current ceiling.** Keep the existing external LED supply and default brightness 6 for the first check.
+
+Updated verified R4 build: **102,776 bytes flash (39%)**, **14,516 bytes static RAM (44%)**, **18,252 bytes remaining for stack/heap** before runtime allocations. NeoPixel also allocates three 576-byte buffers (1,728 bytes total) from the heap. Board core: 1.6.0. Tests include a dedicated R4 output-adapter test and the existing 31-scene/control checks. The new full sketch still needs physical validation, although its NeoPixel diagnostic output has been confirmed by the user.

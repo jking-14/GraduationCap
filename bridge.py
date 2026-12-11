@@ -53,6 +53,7 @@ class CapBridge:
         self.gravity_client=None
         self.gravity_seen=0
         self.gravity_source=None
+        self.board=None
         self.fireflies=[]
         self.brightness=None
         self.device_gravity=None
@@ -71,7 +72,7 @@ class CapBridge:
                 "animation_name": ANIMATIONS[self.animation] if 0 <= self.animation < len(ANIMATIONS) else None,
                 "last_ack": self.last_ack, "error": self.error,
                 "gravity_source":self.gravity_source if time.monotonic()-self.gravity_seen<8 else None,
-                "device_gravity":self.device_gravity,"brightness":self.brightness}
+                "device_gravity":self.device_gravity,"brightness":self.brightness,"board":self.board}
 
     def _disconnect(self):
         with self.lock:
@@ -86,6 +87,7 @@ class CapBridge:
             self.gravity_client=None
             self.gravity_source=None
             self.gravity_seen=0
+            self.board=None
             self.brightness=None
             self.device_gravity=None
             self.last_ack = None
@@ -117,7 +119,7 @@ class CapBridge:
                     self.serial, self.port, self.error = device, port, None
                     generation = self.generation
                 threading.Thread(target=self._read, args=(device, generation), daemon=True).start()
-                # Opening Due Programming port can reset it; retry the harmless handshake.
+                # Opening a USB port can reset or reconnect the board; retry the harmless handshake.
                 deadline = time.monotonic() + 10
                 last_error = None
                 while time.monotonic() < deadline:
@@ -131,7 +133,7 @@ class CapBridge:
                         return self.status()
                     except TimeoutError as exc:
                         last_error = exc
-                raise RuntimeError("USB opened, but the cap did not reply. Upload the included firmware, use the Programming USB port, and close Arduino Serial Monitor.") from last_error
+                raise RuntimeError("USB opened, but the cap did not reply. Upload the included firmware, use the board’s data USB connector, and close Arduino Serial Monitor.") from last_error
             except Exception as exc:
                 self._disconnect()
                 with self.lock:
@@ -163,6 +165,9 @@ class CapBridge:
             if generation != self.generation:
                 return
             parts = line.split()
+            if len(parts)==2 and parts[0]=="BOARD":
+                if parts[1] in {"UNO_R4_WIFI","ARDUINO_DUE","HOST_OR_GENERIC"}:self.board=parts[1]
+                return
             if len(parts)==2 and parts[0]=="FLIES":
                 try:
                     points=[list(map(int,entry.split(','))) for entry in parts[1].split(';')]
